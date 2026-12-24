@@ -25,13 +25,13 @@
 %requires qore >= 3.0
 
 %requires(reexport) DataProvider
-%requires(reexport) FileLocationHandler
+%requires(reexport) FileLocationHandler >= 3.0
 %requires geos
 
 %modern
 
 module GEOSDataProvider {
-    version = "1.0";
+    version = "1.1";
     desc = "user module providing GEOS geometry data provider integration for reading and writing WKT/WKB data";
     author = "David Nichols <david@qore.org>";
     url = "https://qore.org";
@@ -106,6 +106,7 @@ GEOSWktWriteDataProvider provider({"path": "output.wkt"});
 provider.createRecord({"geometry": "POINT (1 2)"});
 provider.createRecord({"geometry": "LINESTRING (0 0, 5 5, 10 0)"});
 provider.createRecord({"geometry": "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"});
+provider.finishCreate();
     @endcode
 
     @subsection geosdataprovider_wkb_example WKB Read and Write
@@ -122,6 +123,7 @@ GEOSWkbWriteDataProvider writer({"path": "output.wkb", "format": "hex"});
 writer.createRecord({"geometry": make_wkb(parse_wkt("POINT (1 2)"))});
 # Also accepts WKT strings (auto-converts to WKB)
 writer.createRecord({"geometry": "LINESTRING (0 0, 5 5, 10 0)"});
+writer.finishCreate();
 
 # Read WKB hex file
 GEOSWkbReadDataProvider reader({"path": "output.wkb", "format": "hex"});
@@ -134,6 +136,7 @@ map printf("record %d: %s (WKT: %s)\n", $1.record_number, $1.type, $1.wkt), i;
 # Write binary format (4-byte big-endian length prefix + raw WKB)
 GEOSWkbWriteDataProvider writer({"path": "output.wkb", "format": "binary"});
 writer.createRecord({"geometry": "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"});
+writer.finishCreate();
 
 # Read binary format
 GEOSWkbReadDataProvider reader({"path": "output.wkb", "format": "binary"});
@@ -157,6 +160,7 @@ while (i.next()) {
     hash<auto> rec = i.getValue();
     wkb_writer.createRecord({"geometry": rec.geometry});
 }
+wkb_writer.finishCreate();
     @endcode
 
     @subsection geosdataprovider_factory_example Using Data Provider Factories
@@ -192,6 +196,7 @@ StringOutputStream sos();
 GEOSWktWriteDataProvider writer({"stream": sos});
 writer.createRecord({"geometry": "POINT (1 2)"});
 writer.createRecord({"geometry": "POINT (3 4)"});
+writer.finishCreate();
 string wkt_output = sos.getData();
 # wkt_output = "POINT (1 2)\nPOINT (3 4)\n"
 
@@ -206,6 +211,9 @@ map printf("geometry: %s\n", $1.geometry), reader.searchRecords();
 */
 
 /** @page geosdataproviderreleasenotes GEOSDataProvider Release Notes
+
+    @section geosdataprovider_v1_1 GEOSDataProvider Module Version 1.1
+    - WKT, WKB and GeoJSON writers buffer records until finishCreate() and discard unfinished output (#9778).
 
     @section geosdataprovider_v1_0 GEOSDataProvider Module Version 1.0
     - initial release
@@ -225,6 +233,49 @@ public namespace GEOSDataProvider {
 
 # private namespace for the module
 namespace Priv {
+    #! Keep the destination untouched until the caller explicitly finishes the record set.
+    class GeometryOutput {
+        public {
+            BinaryOutputStream buffer = new BinaryOutputStream();
+        }
+
+        private {
+            *string path;
+            *OutputStream stream;
+            bool finished = False;
+        }
+
+        constructor(*hash<auto> options, string err) {
+            if (exists options.path) {
+                path = options.path;
+                FileLocationHandler::checkCallerLocation(path, False);
+            } else if (exists options.stream) {
+                stream = options.stream;
+            } else {
+                throw err, "one of 'path' or 'stream' must be provided";
+            }
+        }
+
+        finish() {
+            if (finished) {
+                return;
+            }
+            finished = True;
+            binary data = buffer.getData();
+            buffer.close();
+            if (exists path) {
+                OutputStreamWrapper os = FileLocationHandler::getOutputStreamForLocation(path);
+                on_exit {
+                    os.close();
+                    os.waitForIo();
+                }
+                os.write(data);
+            } else if (data.size()) {
+                stream.write(data);
+            }
+        }
+    }
+
     sub priv_init() {
         # register the data provider factories
         DataProvider::registerFactory(new GEOSWktReadDataProviderFactory());

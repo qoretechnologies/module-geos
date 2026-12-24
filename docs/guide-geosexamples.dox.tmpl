@@ -81,6 +81,7 @@ map printf("%s: %s\n", $1.type, $1.geometry), provider.searchRecords();
 # Write geometries to a WKB hex file
 GEOSWkbWriteDataProvider writer({"path": "output.wkb"});
 writer.createRecord({"geometry": "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"});
+writer.finishCreate();
 
 # Read/write GeoJSON
 GEOSGeoJsonReadDataProvider json_reader({"data": '{"type":"Point","coordinates":[1,2]}'});

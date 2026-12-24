@@ -37,12 +37,15 @@ public namespace GEOSDataProvider {
 
     The geometry is validated by parsing it with \c parse_wkt() before writing.
 
+    Records are buffered in memory until finishCreate(). Dropping the provider discards them.
+
     @par Example: Write to a file
     @code{.py}
     GEOSWktWriteDataProvider provider({"path": "output.wkt"});
     provider.createRecord({"geometry": "POINT (1 2)"});
     provider.createRecord({"geometry": "LINESTRING (0 0, 1 1, 2 2)"});
     provider.createRecord({"geometry": "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"});
+    provider.finishCreate();
     @endcode
 
     @par Example: Write to an in-memory stream
@@ -51,6 +54,7 @@ public namespace GEOSDataProvider {
     GEOSWktWriteDataProvider provider({"stream": sos});
     provider.createRecord({"geometry": "POINT (1 2)"});
     provider.createRecord({"geometry": "POINT (3 4)"});
+    provider.finishCreate();
     string output = sos.getData();
     # output = "POINT (1 2)\nPOINT (3 4)\n"
     @endcode
@@ -105,6 +109,8 @@ public class GEOSWktWriteDataProvider inherits DataProvider::AbstractDataProvide
     }
 
     private {
+        Priv::GeometryOutput output;
+
         #! The stream writer
         Qore::StreamWriter writer;
     }
@@ -115,16 +121,14 @@ public class GEOSWktWriteDataProvider inherits DataProvider::AbstractDataProvide
         @throw GEOS-WKT-ERROR if no output target is provided
     */
     constructor(*hash<auto> options) {
-        Qore::OutputStream os;
         string encoding = options.encoding ?? DefaultEncoding;
-        if (exists options.path) {
-            os = FileLocationHandler::getOutputStreamForLocation(options.path);
-        } else if (exists options.stream) {
-            os = options.stream;
-        } else {
-            throw "GEOS-WKT-ERROR", "one of 'path' or 'stream' must be provided";
-        }
-        writer = new StreamWriter(os, encoding);
+        output = new Priv::GeometryOutput(options, "GEOS-WKT-ERROR");
+        writer = new StreamWriter(output.buffer, encoding);
+    }
+
+    #! Publish the buffered records once, leaving a supplied stream open
+    private auto finishCreateImpl() {
+        output.finish();
     }
 
     #! Returns the data provider name

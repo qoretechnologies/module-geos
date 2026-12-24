@@ -38,6 +38,8 @@ public namespace GEOSDataProvider {
     - \c geometry: the geometry to write; accepts either binary WKB data or a string WKT value
       (WKT is automatically converted to WKB)
 
+    Records are buffered in memory until finishCreate(). Dropping the provider discards them.
+
     @par Example: Write hex-encoded WKB to a file
     @code{.py}
     GEOSWkbWriteDataProvider provider({"path": "output.wkb", "format": "hex"});
@@ -45,6 +47,7 @@ public namespace GEOSDataProvider {
     provider.createRecord({"geometry": make_wkb(parse_wkt("POINT (1 2)"))});
     # Also accepts WKT strings (auto-converts to WKB)
     provider.createRecord({"geometry": "LINESTRING (0 0, 1 1, 2 2)"});
+    provider.finishCreate();
     @endcode
 
     @par Example: Write length-prefixed binary WKB
@@ -52,6 +55,7 @@ public namespace GEOSDataProvider {
     GEOSWkbWriteDataProvider provider({"path": "output.wkb", "format": "binary"});
     provider.createRecord({"geometry": "POINT (1 2)"});
     provider.createRecord({"geometry": "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"});
+    provider.finishCreate();
     @endcode
 
     @par Example: WKT-to-WKB conversion pipeline
@@ -60,6 +64,7 @@ public namespace GEOSDataProvider {
     GEOSWktReadDataProvider reader({"path": "input.wkt"});
     GEOSWkbWriteDataProvider writer({"path": "output.wkb"});
     map writer.createRecord({"geometry": $1.geometry}), reader.searchRecords();
+    writer.finishCreate();
     @endcode
 */
 public class GEOSWkbWriteDataProvider inherits DataProvider::AbstractDataProvider {
@@ -133,8 +138,7 @@ public class GEOSWkbWriteDataProvider inherits DataProvider::AbstractDataProvide
     }
 
     private {
-        #! The output stream
-        Qore::OutputStream output_stream;
+        Priv::GeometryOutput output;
 
         #! The stream writer (for hex mode)
         *Qore::StreamWriter writer;
@@ -154,16 +158,15 @@ public class GEOSWkbWriteDataProvider inherits DataProvider::AbstractDataProvide
             throw "GEOS-WKB-ERROR", sprintf("invalid format %y; expected 'hex' or 'binary'", format);
         }
         string encoding = options.encoding ?? DefaultEncoding;
-        if (exists options.path) {
-            output_stream = FileLocationHandler::getOutputStreamForLocation(options.path);
-        } else if (exists options.stream) {
-            output_stream = options.stream;
-        } else {
-            throw "GEOS-WKB-ERROR", "one of 'path' or 'stream' must be provided";
-        }
+        output = new Priv::GeometryOutput(options, "GEOS-WKB-ERROR");
         if (format == "hex") {
-            writer = new StreamWriter(output_stream, encoding);
+            writer = new StreamWriter(output.buffer, encoding);
         }
+    }
+
+    #! Publish the buffered records once, leaving a supplied stream open
+    private auto finishCreateImpl() {
+        output.finish();
     }
 
     #! Returns the data provider name
@@ -214,8 +217,8 @@ public class GEOSWkbWriteDataProvider inherits DataProvider::AbstractDataProvide
             splice len_data, 1, 1, chr(len >> 16 & 0xff);
             splice len_data, 2, 1, chr(len >> 8 & 0xff);
             splice len_data, 3, 1, chr(len & 0xff);
-            output_stream.write(len_data);
-            output_stream.write(wkb);
+            output.buffer.write(len_data);
+            output.buffer.write(wkb);
         }
         return rec;
     }

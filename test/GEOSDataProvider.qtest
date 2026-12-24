@@ -133,6 +133,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         wprov.createRecord({"geometry": "LINESTRING (0 0, 1 1, 2 2)"});
         wprov.createRecord({"geometry": "POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))"});
 
+        wprov.finishCreate();
         string output = sos.getData();
 
         # Read back and verify
@@ -252,6 +253,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         binary line_wkb = make_wkb(parse_wkt("LINESTRING (0 0, 1 1, 2 2)"));
         wprov.createRecord({"geometry": line_wkb});
 
+        wprov.finishCreate();
         string output = sos.getData();
 
         # Read back
@@ -275,6 +277,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         wprov.createRecord({"geometry": make_wkb(parse_wkt("POINT (1 2)"))});
         wprov.createRecord({"geometry": make_wkb(parse_wkt("POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))"))});
 
+        wprov.finishCreate();
         binary output = bos.getData();
 
         # Read back
@@ -311,6 +314,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         }
 
         # Read WKB back
+        wkb_wprov.finishCreate();
         auto wkb_rprov = new GEOSWkbReadDataProvider({"data": sos.getData(), "format": "hex"});
         auto wkb_iter = wkb_rprov.searchRecords();
 
@@ -330,6 +334,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
 
         wprov.createRecord({"geometry": "POINT (42 84)"});
 
+        wprov.finishCreate();
         string output = sos.getData();
 
         # Read back and verify
@@ -350,6 +355,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         auto wprov = new GEOSWkbWriteDataProvider({"stream": sos, "format": "hex"});
         wprov.createRecord({"geometry": wkb});
 
+        wprov.finishCreate();
         auto rprov = new GEOSWkbReadDataProvider({"data": sos.getData(), "format": "hex"});
         auto iter = rprov.searchRecords();
         assertTrue(iter.next());
@@ -449,6 +455,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         }
 
         # Read back and verify types
+        wprov.finishCreate();
         auto rprov = new GEOSWktReadDataProvider({"data": sos.getData()});
         auto iter = rprov.searchRecords();
 
@@ -470,6 +477,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
             wkb_wprov.createRecord({"geometry": tg.wkt});
         }
 
+        wkb_wprov.finishCreate();
         auto wkb_rprov = new GEOSWkbReadDataProvider({"data": sos.getData(), "format": "hex"});
         auto wkb_iter = wkb_rprov.searchRecords();
 
@@ -518,6 +526,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         GEOSGeoJsonWriteDataProvider writer({"stream": sos});
         writer.createRecord({"geometry": '{"type":"Point","coordinates":[1,2]}'});
         writer.createRecord({"geometry": '{"type":"Point","coordinates":[3,4]}'});
+        writer.finishCreate();
         string output = sos.getData();
 
         # Read back
@@ -535,6 +544,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         StringOutputStream sos();
         GEOSGeoJsonWriteDataProvider writer({"stream": sos});
         writer.createRecord({"geometry": "POINT (5 10)"});
+        writer.finishCreate();
         string output = sos.getData();
 
         # Verify it's valid GeoJSON
