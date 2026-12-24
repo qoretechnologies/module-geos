@@ -36,10 +36,13 @@ public namespace GEOSDataProvider {
     - \c geometry (string): a valid GeoJSON geometry string, or a WKT string (which will be
       converted to GeoJSON)
 
+    Records are buffered in memory until finishCreate(). Dropping the provider discards them.
+
     @par Example: Write to a file
     @code{.py}
     GEOSGeoJsonWriteDataProvider provider({"path": "output.geojson"});
     provider.createRecord({"geometry": '{"type":"Point","coordinates":[1,2]}'});
+    provider.finishCreate();
     @endcode
 
 */
@@ -94,6 +97,8 @@ public class GEOSGeoJsonWriteDataProvider inherits DataProvider::AbstractDataPro
     }
 
     private {
+        Priv::GeometryOutput output;
+
         #! The stream writer
         Qore::StreamWriter writer;
     }
@@ -104,16 +109,14 @@ public class GEOSGeoJsonWriteDataProvider inherits DataProvider::AbstractDataPro
         @throw GEOS-GEOJSON-ERROR if no output target is provided
     */
     constructor(*hash<auto> options) {
-        Qore::OutputStream os;
         string encoding = options.encoding ?? DefaultEncoding;
-        if (exists options.path) {
-            os = FileLocationHandler::getOutputStreamForLocation(options.path);
-        } else if (exists options.stream) {
-            os = options.stream;
-        } else {
-            throw "GEOS-GEOJSON-ERROR", "one of 'path' or 'stream' must be provided";
-        }
-        writer = new StreamWriter(os, encoding);
+        output = new Priv::GeometryOutput(options, "GEOS-GEOJSON-ERROR");
+        writer = new StreamWriter(output.buffer, encoding);
+    }
+
+    #! Publish the buffered records once, leaving a supplied stream open
+    private auto finishCreateImpl() {
+        output.finish();
     }
 
     #! Returns the data provider name

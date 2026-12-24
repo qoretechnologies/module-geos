@@ -1,0 +1,89 @@
+#!/usr/bin/env qore
+# -*- mode: qore; indent-tabs-mode: nil -*-
+# test-platform: macos - native geos output and stream lifetimes
+# Copyright (C) 2026 Qore Technologies, s.r.o.
+%modern
+%prepend-module-path "${SCRIPT_DIR}/../qlib"
+%requires QUnit
+%requires FsUtil
+%requires GEOSDataProvider
+%exec-class WriterTest
+
+class WriterTest inherits QUnit::Test {
+    constructor() : Test("GEOSDataProviderWriter", "1.0") {
+        addTestCase("discard unfinished output", \discard());
+        addTestCase("explicit completion", \complete());
+        addTestCase("defer file creation", \fileOutput());
+        set_return_value(main());
+    }
+
+    private auto provider(string kind, BinaryOutputStream stream) {
+        if (kind == "json") {
+            return new GEOSGeoJsonWriteDataProvider({"stream": stream});
+        }
+        if (kind == "wkt") {
+            return new GEOSWktWriteDataProvider({"stream": stream});
+        }
+        return new GEOSWkbWriteDataProvider({"stream": stream, "format": kind});
+    }
+
+    private abandon(string kind, BinaryOutputStream stream, bool fail) {
+        auto p = provider(kind, stream);
+        p.createRecord({"geometry": "POINT (1 2)"});
+        if (fail) {
+            throw "STOP", "stop";
+        }
+    }
+
+    discard() {
+        foreach string kind in (("wkt", "hex", "binary", "json")) {
+            BinaryOutputStream stream();
+            abandon(kind, stream, False);
+            try {
+                abandon(kind, stream, True);
+            } catch (hash<ExceptionInfo> ex) {
+                assertEq("STOP", ex.err);
+            }
+            stream.write(binary("ok"));
+            assertEq(binary("ok"), stream.getData(), kind);
+        }
+    }
+
+    fileOutput() {
+        TmpDir dir("writer-");
+        string path = dir.path + "/out";
+        {
+            GEOSWktWriteDataProvider writer({"path": path});
+            writer.createRecord({"geometry": "POINT (1 2)"});
+            assertFalse(is_file(path));
+            writer.finishCreate();
+        }
+        string data = ReadOnlyFile::readTextFile(path);
+        assertTrue(data.contains("POINT (1 2)"));
+        {
+            GEOSWktWriteDataProvider dropped({"path": path});
+            dropped.createRecord({"geometry": "POINT (3 4)"});
+        }
+        assertEq(data, ReadOnlyFile::readTextFile(path));
+    }
+
+    complete() {
+        foreach string kind in (("wkt", "hex", "binary", "json")) {
+            BinaryOutputStream stream();
+            auto p = provider(kind, stream);
+            p.createRecord({"geometry": "POINT (1 2)"});
+            p.finishCreate();
+            binary data = stream.getData();
+            assertTrue(data.size() > 0, kind);
+            p.finishCreate();
+            stream.write(binary("ok"));
+            assertEq(binary("ok"), stream.getData(), kind);
+            BinaryOutputStream empty();
+            auto blank = provider(kind, empty);
+            blank.finishCreate();
+            assertEq(0, empty.getData().size());
+            blank.finishCreate();
+            assertEq(0, empty.getData().size());
+        }
+    }
+}
