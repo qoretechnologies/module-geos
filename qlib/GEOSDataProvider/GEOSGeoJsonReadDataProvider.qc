@@ -101,7 +101,7 @@ public class GEOSGeoJsonReadDataProvider inherits DataProvider::AbstractDataProv
         };
 
         #! Record type for GeoJSON read records
-        const RecordType = new HashDataType("GEOSGeoJsonReadRecord", {
+        const RecordType = (new HashDataType("GEOSGeoJsonReadRecord")).addQoreFields({
             "geometry": {
                 "display_name": "Geometry",
                 "short_desc": "The GeoJSON geometry string",

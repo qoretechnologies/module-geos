@@ -30,6 +30,7 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         addTestCase("GeoJSON write + read-back", \geojsonWriteReadRoundTripTests());
         addTestCase("GeoJSON write accepts WKT", \geojsonWriteWktInputTests());
         addTestCase("GeoJSON negative tests", \geojsonNegativeTests());
+        addTestCase("record types have their fields", \recordTypeTests());
 
         set_return_value(main());
     }
@@ -584,5 +585,40 @@ public class GEOSDataProviderTest inherits QUnit::Test {
         result += chr(val >> 8 & 0xff);
         result += chr(val & 0xff);
         return result;
+    }
+
+    #! The record type of each data provider has its fields (qore#10125)
+    recordTypeTests() {
+        hash<string, list<string>> expected = {
+            "GEOSWktReadDataProvider": ("geometry", "type", "line_number"),
+            "GEOSWkbReadDataProvider": ("geometry", "wkt", "type", "record_number"),
+            "GEOSGeoJsonReadDataProvider": ("geometry", "type", "line_number"),
+            "GEOSWktWriteDataProvider": ("geometry",),
+            "GEOSWkbWriteDataProvider": ("geometry",),
+            "GEOSGeoJsonWriteDataProvider": ("geometry",),
+        };
+        hash<string, AbstractDataProvider> provs = {
+            "GEOSWktReadDataProvider": new GEOSWktReadDataProvider({"data": "POINT (1 2)"}),
+            "GEOSWkbReadDataProvider": new GEOSWkbReadDataProvider({
+                "data": "0101000000000000000000F03F0000000000000040",
+                "format": "hex",
+            }),
+            "GEOSGeoJsonReadDataProvider": new GEOSGeoJsonReadDataProvider({
+                "data": "{\"type\":\"Point\",\"coordinates\":[1,2]}",
+            }),
+            "GEOSWktWriteDataProvider": new GEOSWktWriteDataProvider({"stream": new StringOutputStream()}),
+            "GEOSWkbWriteDataProvider": new GEOSWkbWriteDataProvider({"stream": new StringOutputStream(),
+                "format": "hex"}),
+            "GEOSGeoJsonWriteDataProvider": new GEOSGeoJsonWriteDataProvider({"stream": new StringOutputStream()}),
+        };
+        foreach hash<auto> i in (provs.pairIterator()) {
+            *hash<string, AbstractDataField> fields = i.value.getRecordType();
+            assertEq(expected{i.key}, keys fields, i.key + ": fields");
+        }
+        # the types of the fields are those of the descriptions
+        assertEq("int", provs.GEOSWktReadDataProvider.getRecordType().line_number.getType().getBaseTypeName(),
+            "line_number type");
+        assertEq("string", provs.GEOSWktReadDataProvider.getRecordType().geometry.getType().getBaseTypeName(),
+            "geometry type");
     }
 }
