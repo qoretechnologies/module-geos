@@ -107,7 +107,7 @@ public class GEOSWktReadDataProvider inherits DataProvider::AbstractDataProvider
         };
 
         #! Record type for WKT read records
-        const RecordType = new HashDataType("GEOSWktReadRecord", {
+        const RecordType = (new HashDataType("GEOSWktReadRecord")).addQoreFields({
             "geometry": {
                 "display_name": "Geometry",
                 "short_desc": "The WKT geometry string",

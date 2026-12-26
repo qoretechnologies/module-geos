@@ -85,7 +85,7 @@ public class GEOSGeoJsonWriteDataProvider inherits DataProvider::AbstractDataPro
         };
 
         #! Record type for GeoJSON write records
-        const RecordType = new HashDataType("GEOSGeoJsonWriteRecord", {
+        const RecordType = (new HashDataType("GEOSGeoJsonWriteRecord")).addQoreFields({
             "geometry": {
                 "display_name": "Geometry",
                 "short_desc": "The geometry as GeoJSON or WKT",

@@ -126,7 +126,7 @@ public class GEOSWkbWriteDataProvider inherits DataProvider::AbstractDataProvide
         };
 
         #! Record type for WKB write records
-        const RecordType = new HashDataType("GEOSWkbWriteRecord", {
+        const RecordType = (new HashDataType("GEOSWkbWriteRecord")).addQoreFields({
             "geometry": {
                 "display_name": "Geometry",
                 "short_desc": "The geometry data (binary WKB or string WKT)",

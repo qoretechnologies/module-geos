@@ -31,7 +31,7 @@
 %modern
 
 module GEOSDataProvider {
-    version = "1.1";
+    version = "1.2";
     desc = "user module providing GEOS geometry data provider integration for reading and writing WKT/WKB data";
     author = "David Nichols <david@qore.org>";
     url = "https://qore.org";
@@ -211,6 +211,10 @@ map printf("geometry: %s\n", $1.geometry), reader.searchRecords();
 */
 
 /** @page geosdataproviderreleasenotes GEOSDataProvider Release Notes
+
+    @section geosdataprovider_v1_2 GEOSDataProvider Module Version 1.2
+    - the record types of the WKT, WKB and GeoJSON readers and writers have their fields; they were made with a plain
+      hash, which was taken as unknown options, so getRecordType() returned no fields (qore#10125).
 
     @section geosdataprovider_v1_1 GEOSDataProvider Module Version 1.1
     - WKT, WKB and GeoJSON writers buffer records until finishCreate() and discard unfinished output (#9778).
