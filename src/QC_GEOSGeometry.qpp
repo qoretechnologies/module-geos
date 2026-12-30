@@ -168,7 +168,7 @@ GEOSGeometry::copy() {
 
 //! Tests whether this geometry contains the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry contains the other geometry
+    @return \c True if this geometry contains the other geometry
 
     @par Example:
     @code{.py}
@@ -192,7 +192,7 @@ bool GEOSGeometry::contains(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_A
 
 //! Tests whether this geometry intersects the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries intersect
+    @return \c True if the geometries intersect
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -211,7 +211,7 @@ bool GEOSGeometry::intersects(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED
 
 //! Tests whether this geometry is within the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry is within the other geometry
+    @return \c True if this geometry is within the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -230,7 +230,7 @@ bool GEOSGeometry::within(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARG
 
 //! Tests whether this geometry crosses the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries cross each other
+    @return \c True if the geometries cross each other
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -249,7 +249,7 @@ bool GEOSGeometry::crosses(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_AR
 
 //! Tests whether this geometry touches the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries touch
+    @return \c True if the geometries touch
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -268,7 +268,7 @@ bool GEOSGeometry::touches(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_AR
 
 //! Tests whether this geometry overlaps the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries overlap
+    @return \c True if the geometries overlap
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -287,7 +287,7 @@ bool GEOSGeometry::overlaps(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_A
 
 //! Tests whether this geometry is disjoint from the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries are disjoint
+    @return \c True if the geometries are disjoint
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -306,7 +306,7 @@ bool GEOSGeometry::disjoint(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_A
 
 //! Tests whether this geometry covers the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry covers the other geometry
+    @return \c True if this geometry covers the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -325,7 +325,7 @@ bool GEOSGeometry::covers(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARG
 
 //! Tests whether this geometry is covered by the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry is covered by the other geometry
+    @return \c True if this geometry is covered by the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -344,7 +344,7 @@ bool GEOSGeometry::coveredBy(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_
 
 //! Tests whether this geometry is topologically equal to the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries are equal
+    @return \c True if the geometries are equal
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -709,7 +709,7 @@ int GEOSGeometry::numGeometries() [flags=RET_VALUE_ONLY] {
 }
 
 //! Tests whether this geometry is empty
-/** @return @ref True if the geometry has no coordinates
+/** @return \c True if the geometry has no coordinates
 */
 bool GEOSGeometry::isEmpty() [flags=RET_VALUE_ONLY] {
     GEOSContextHandle_t ctx = geos_get_context();
@@ -717,7 +717,7 @@ bool GEOSGeometry::isEmpty() [flags=RET_VALUE_ONLY] {
 }
 
 //! Tests whether this geometry is valid
-/** @return @ref True if the geometry is topologically valid
+/** @return \c True if the geometry is topologically valid
 */
 bool GEOSGeometry::isValid() [flags=RET_VALUE_ONLY] {
     GEOSContextHandle_t ctx = geos_get_context();
@@ -725,7 +725,7 @@ bool GEOSGeometry::isValid() [flags=RET_VALUE_ONLY] {
 }
 
 //! Tests whether this geometry is simple
-/** @return @ref True if the geometry is simple (has no self-intersections)
+/** @return \c True if the geometry is simple (has no self-intersections)
 */
 bool GEOSGeometry::isSimple() [flags=RET_VALUE_ONLY] {
     GEOSContextHandle_t ctx = geos_get_context();
@@ -785,7 +785,7 @@ nothing GEOSGeometry::setSRID(int srid) [flags=NAMED_ARGS] {
 }
 
 //! Returns the first coordinate of this geometry
-/** @return a @ref GEOSCoordinate hash, or @ref nothing if the geometry is empty
+/** @return a @ref GEOSCoordinate hash, or \c nothing if the geometry is empty
 
     @throw GEOS-ERROR error getting coordinate
 */
@@ -975,7 +975,7 @@ auto GEOSGeometry::prepare() {
 }
 
 //! Tests whether this geometry is a ring (closed and simple)
-/** @return @ref True if the geometry is a ring
+/** @return \c True if the geometry is a ring
 
     @par Example:
     @code{.py}
@@ -1003,7 +1003,7 @@ bool GEOSGeometry::isRing() {
 /** A geometry is closed if its start point equals its end point.
     Points and polygons are always closed.
 
-    @return @ref True if the geometry is closed
+    @return \c True if the geometry is closed
 
     @par Example:
     @code{.py}
@@ -1028,7 +1028,7 @@ bool GEOSGeometry::isClosed() {
 }
 
 //! Tests whether this geometry has Z coordinates
-/** @return @ref True if the geometry has Z (3D) coordinates
+/** @return \c True if the geometry has Z (3D) coordinates
 
     @par Example:
     @code{.py}
@@ -1286,7 +1286,7 @@ nothing GEOSGeometry::normalize() {
 
     @param other the geometry to compare with
     @param tolerance the maximum allowed difference between coordinate values (default 0.0)
-    @return @ref True if the geometries are equal within the given tolerance
+    @return \c True if the geometries are equal within the given tolerance
 
     @par Example:
     @code{.py}
@@ -1524,8 +1524,8 @@ string GEOSGeometry::isValidReason() {
 //! Returns detailed information about geometry validity
 /** @return a hash with the following keys:
     - \c "valid" (\c bool): whether the geometry is valid
-    - \c "reason" (\c string): description of invalidity, or @ref nothing if valid
-    - \c "location" (@ref GEOSGeometry or @ref nothing): the point where invalidity was found
+    - \c "reason" (\c string): description of invalidity, or \c nothing if valid
+    - \c "location" (@ref GEOSGeometry or \c nothing): the point where invalidity was found
 
     @par Example:
     @code{.py}
@@ -1574,7 +1574,7 @@ hash<auto> GEOSGeometry::isValidDetail() {
     @code{.py}
 GEOSGeometry invalid = new GEOSGeometry("POLYGON ((0 0, 10 10, 0 10, 10 0, 0 0))");
 GEOSGeometry valid = invalid.makeValid();
-assertTrue(valid.isValid());
+printf("%y\n", valid.isValid());  # True
     @endcode
 
     @throw GEOS-ERROR error repairing geometry
@@ -1595,7 +1595,7 @@ GEOSGeometry GEOSGeometry::makeValid() {
 
 //! Repairs an invalid geometry using the specified method
 /** @param method the repair method: @ref GEOS_MAKE_VALID_LINEWORK or @ref GEOS_MAKE_VALID_STRUCTURE
-    @param keep_collapsed if @ref True, the @ref GEOS_MAKE_VALID_STRUCTURE method will keep
+    @param keep_collapsed if \c True, the @ref GEOS_MAKE_VALID_STRUCTURE method will keep
            components that have collapsed into a lower dimensionality
     @return a new valid GEOSGeometry
 
@@ -1670,7 +1670,7 @@ GEOSGeometry GEOSGeometry::simplify(float tolerance) [flags=NAMED_ARGS] {
     @par Example:
     @code{.py}
 GEOSGeometry simplified = complex_poly.topologyPreserveSimplify(1.0);
-assertTrue(simplified.isValid());
+printf("%y\n", simplified.isValid());  # True
     @endcode
 
     @throw GEOS-ERROR error simplifying geometry
@@ -1699,7 +1699,7 @@ GEOSGeometry GEOSGeometry::topologyPreserveSimplify(float tolerance) [flags=NAME
     @code{.py}
 GEOSGeometry poly = new GEOSGeometry("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
 GEOSGeometry pt = poly.pointOnSurface();
-assertTrue(poly.contains(pt) || poly.touches(pt));
+printf("%y\n", poly.contains(pt) || poly.touches(pt));  # True
     @endcode
 
     @throw GEOS-ERROR error computing point on surface
@@ -1750,14 +1750,14 @@ string GEOSGeometry::relate(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_A
 //! Tests whether the DE-9IM intersection matrix for this geometry matches a pattern
 /** @param other the geometry to compute the relationship with
     @param pattern the DE-9IM pattern to match (may contain T, F, *, 0-9)
-    @return @ref True if the relationship matches the pattern
+    @return \c True if the relationship matches the pattern
 
     @par Example:
     @code{.py}
 GEOSGeometry poly = parse_wkt("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
 GEOSGeometry pt = parse_wkt("POINT (5 5)");
 # "T*****FF*" is the contains pattern
-assertTrue(poly.relatePattern(pt, "T*****FF*"));
+printf("%y\n", poly.relatePattern(pt, "T*****FF*"));  # True
     @endcode
 
     @throw GEOS-ERROR error testing relate pattern
@@ -1979,7 +1979,7 @@ float GEOSGeometry::frechetDistanceDensify(GEOSGeometry[QoreGEOSGeometry] other,
 
     @param other the geometry to test
     @param distance the distance threshold
-    @return @ref True if the geometries are within the given distance
+    @return \c True if the geometries are within the given distance
 
     @throw GEOS-ERROR error computing distance
 
@@ -2114,7 +2114,7 @@ GEOSGeometry GEOSGeometry::lineMergeDirected() {
     @par Example:
     @code{.py}
 GEOSGeometry line = parse_wkt("LINESTRING (0 0, 10 0)");
-GEOSGeometry sub = line.lineSubstring(0.25, 0.75);
+GEOSGeometry segment = line.lineSubstring(0.25, 0.75);
     @endcode
 
     @throw GEOS-ERROR error extracting line substring
@@ -2257,7 +2257,7 @@ GEOSGeometry GEOSGeometry::snap(GEOSGeometry[QoreGEOSGeometry] other, float tole
 
 //! Computes a Delaunay triangulation of the vertices of this geometry
 /** @param tolerance the snapping tolerance for vertices (default 0.0)
-    @param only_edges if @ref True, return only the edges as a MultiLineString; if @ref False (default), return triangles as a GeometryCollection
+    @param only_edges if \c True, return only the edges as a MultiLineString; if \c False (default), return triangles as a GeometryCollection
 
     @return a new GEOSGeometry with the triangulation result
 
@@ -2314,7 +2314,7 @@ GEOSGeometry GEOSGeometry::constrainedDelaunayTriangulation() {
 
 //! Computes the Voronoi diagram of the vertices of this geometry
 /** @param tolerance the snapping tolerance for vertices (default 0.0)
-    @param only_edges if @ref True, return only the edges as a MultiLineString; if @ref False (default), return polygons as a GeometryCollection
+    @param only_edges if \c True, return only the edges as a MultiLineString; if \c False (default), return polygons as a GeometryCollection
 
     @return a new GEOSGeometry with the Voronoi diagram
 
@@ -2346,7 +2346,7 @@ GEOSGeometry GEOSGeometry::voronoiDiagram(float tolerance = 0.0, bool only_edges
     A ratio of 1.0 produces the convex hull, while smaller values produce more concave results.
 
     @param ratio the concavity ratio (0.0 - 1.0)
-    @param allow_holes if @ref True, the result may contain holes (default @ref False)
+    @param allow_holes if \c True, the result may contain holes (default \c False)
     @return a new GEOSGeometry representing the concave hull
 
     @par Example:
@@ -2375,7 +2375,7 @@ GEOSGeometry GEOSGeometry::concaveHull(float ratio, bool allow_holes = False) [f
 /** Similar to @ref concaveHull() but uses an absolute edge length rather than a ratio.
 
     @param length the maximum edge length
-    @param allow_holes if @ref True, the result may contain holes (default @ref False)
+    @param allow_holes if \c True, the result may contain holes (default \c False)
     @return a new GEOSGeometry representing the concave hull
 
     @par Example:
@@ -2409,7 +2409,7 @@ GEOSGeometry GEOSGeometry::concaveHullByLength(float length, bool allow_holes = 
 //! Computes a simplified polygon hull of a polygon geometry
 /** Simplifies a polygon by reducing vertices while maintaining validity.
 
-    @param outer if @ref True, simplify the outer hull; if @ref False, simplify the inner hull
+    @param outer if \c True, simplify the outer hull; if \c False, simplify the inner hull
     @param vertex_fraction the fraction of vertices to retain (0.0 - 1.0)
     @return a new GEOSGeometry representing the simplified hull
 
@@ -2805,8 +2805,8 @@ GEOSGeometry GEOSGeometry::coverageUnion() {
     of the coverage. Shared edges are simplified consistently.
 
     @param tolerance the simplification tolerance
-    @param preserve_boundary if @ref True (default), the boundary of the coverage
-           is preserved; if @ref False, the boundary may be simplified
+    @param preserve_boundary if \c True (default), the boundary of the coverage
+           is preserved; if \c False, the boundary may be simplified
 
     @return a new GEOSGeometry collection with simplified polygons
 

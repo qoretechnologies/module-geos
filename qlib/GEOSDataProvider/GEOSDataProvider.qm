@@ -25,7 +25,7 @@
 %requires qore >= 3.0
 
 %requires(reexport) DataProvider
-%requires(reexport) FileLocationHandler >= 3.0
+%requires(reexport) FileLocationHandler >= 3.25
 %requires geos
 
 %modern
@@ -247,6 +247,7 @@ namespace Priv {
             *string path;
             *OutputStream stream;
             bool finished = False;
+            *hash<ExceptionInfo> finish_error;
         }
 
         constructor(*hash<auto> options, string err) {
@@ -261,21 +262,25 @@ namespace Priv {
         }
 
         finish() {
+            if (finish_error) {
+                throw finish_error.err, finish_error.desc, finish_error.arg;
+            }
             if (finished) {
                 return;
             }
             finished = True;
             binary data = buffer.getData();
             buffer.close();
-            if (exists path) {
-                OutputStreamWrapper os = FileLocationHandler::getOutputStreamForLocation(path);
-                on_exit {
-                    os.close();
-                    os.waitForIo();
+            try {
+                if (exists path) {
+                    OutputStreamWrapper os = FileLocationHandler::getOutputStreamForLocation(path);
+                    ProviderOutputStream::writeAll(os, data);
+                } else if (data.size()) {
+                    stream.write(data);
                 }
-                os.write(data);
-            } else if (data.size()) {
-                stream.write(data);
+            } catch (hash<ExceptionInfo> ex) {
+                finish_error = ex;
+                rethrow;
             }
         }
     }

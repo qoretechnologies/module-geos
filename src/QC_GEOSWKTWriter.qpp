@@ -69,7 +69,7 @@ string GEOSWKTWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAME
 }
 
 //! Sets whether to trim unnecessary trailing zeros
-/** @param enabled @ref True to trim trailing zeros
+/** @param enabled \c True to trim trailing zeros
 */
 nothing GEOSWKTWriter::setTrim(bool enabled) [flags=NAMED_ARGS] {
     GEOSWKTWriter_setTrim_r(geos_get_context(), w->getWriter(), enabled ? 1 : 0);
