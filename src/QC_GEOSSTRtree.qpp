@@ -133,7 +133,7 @@ list<auto> GEOSSTRtree::query(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NA
 
 //! Returns the nearest item to the given geometry
 /** @param geometry the query geometry
-    @return the user data of the nearest item, or @ref nothing if the tree is empty
+    @return the user data of the nearest item, or \c nothing if the tree is empty
 
     @throw GEOS-ERROR error in nearest query
 */

@@ -61,7 +61,7 @@ GEOSPreparedGeometry::constructor() {
 
 //! Tests whether the prepared geometry contains the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry contains the other geometry
+    @return \c True if this geometry contains the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -80,7 +80,7 @@ bool GEOSPreparedGeometry::contains(GEOSGeometry[QoreGEOSGeometry] other) [flags
 
 //! Tests whether the prepared geometry properly contains the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry properly contains the other geometry
+    @return \c True if this geometry properly contains the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -99,7 +99,7 @@ bool GEOSPreparedGeometry::containsProperly(GEOSGeometry[QoreGEOSGeometry] other
 
 //! Tests whether the prepared geometry intersects the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries intersect
+    @return \c True if the geometries intersect
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -118,7 +118,7 @@ bool GEOSPreparedGeometry::intersects(GEOSGeometry[QoreGEOSGeometry] other) [fla
 
 //! Tests whether the prepared geometry covers the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry covers the other geometry
+    @return \c True if this geometry covers the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -137,7 +137,7 @@ bool GEOSPreparedGeometry::covers(GEOSGeometry[QoreGEOSGeometry] other) [flags=N
 
 //! Tests whether the prepared geometry is covered by the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry is covered by the other geometry
+    @return \c True if this geometry is covered by the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 */
@@ -156,7 +156,7 @@ bool GEOSPreparedGeometry::coveredBy(GEOSGeometry[QoreGEOSGeometry] other) [flag
 
 //! Tests whether the prepared geometry is within the given geometry
 /** @param other the geometry to test
-    @return @ref True if this geometry is within the other geometry
+    @return \c True if this geometry is within the other geometry
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -176,7 +176,7 @@ bool GEOSPreparedGeometry::within(GEOSGeometry[QoreGEOSGeometry] other) [flags=N
 
 //! Tests whether the prepared geometry touches the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries touch
+    @return \c True if the geometries touch
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -196,7 +196,7 @@ bool GEOSPreparedGeometry::touches(GEOSGeometry[QoreGEOSGeometry] other) [flags=
 
 //! Tests whether the prepared geometry crosses the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries cross
+    @return \c True if the geometries cross
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -216,7 +216,7 @@ bool GEOSPreparedGeometry::crosses(GEOSGeometry[QoreGEOSGeometry] other) [flags=
 
 //! Tests whether the prepared geometry overlaps the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries overlap
+    @return \c True if the geometries overlap
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -236,7 +236,7 @@ bool GEOSPreparedGeometry::overlaps(GEOSGeometry[QoreGEOSGeometry] other) [flags
 
 //! Tests whether the prepared geometry is disjoint from the given geometry
 /** @param other the geometry to test
-    @return @ref True if the geometries are disjoint
+    @return \c True if the geometries are disjoint
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -277,7 +277,7 @@ float GEOSPreparedGeometry::distance(GEOSGeometry[QoreGEOSGeometry] other) [flag
 //! Tests whether the distance between the prepared geometry and another is within a given value
 /** @param other the geometry to test
     @param distance the distance threshold
-    @return @ref True if the distance is within the threshold
+    @return \c True if the distance is within the threshold
 
     @throw GEOS-ERROR error in distance computation
 
@@ -298,7 +298,7 @@ bool GEOSPreparedGeometry::distanceWithin(GEOSGeometry[QoreGEOSGeometry] other, 
 //! Tests whether the prepared geometry contains the given point coordinates
 /** @param x the X coordinate
     @param y the Y coordinate
-    @return @ref True if this geometry contains the point (x, y)
+    @return \c True if this geometry contains the point (x, y)
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -324,7 +324,7 @@ bool GEOSPreparedGeometry::containsXY(float x, float y) [flags=NAMED_ARGS] {
 //! Tests whether the prepared geometry intersects the given point coordinates
 /** @param x the X coordinate
     @param y the Y coordinate
-    @return @ref True if this geometry intersects the point (x, y)
+    @return \c True if this geometry intersects the point (x, y)
 
     @throw GEOS-ERROR error in spatial predicate
 
@@ -419,7 +419,7 @@ string GEOSPreparedGeometry::relate(GEOSGeometry[QoreGEOSGeometry] other) [flags
 //! Tests whether the DE-9IM intersection matrix for the prepared geometry matches a pattern
 /** @param other the geometry to compute the relationship with
     @param pattern the DE-9IM pattern to match (may contain T, F, *, 0-9)
-    @return @ref True if the relationship matches the pattern
+    @return \c True if the relationship matches the pattern
 
     @throw GEOS-ERROR error testing relate pattern
 
