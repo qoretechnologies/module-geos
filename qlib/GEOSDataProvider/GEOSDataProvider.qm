@@ -25,7 +25,7 @@
 %requires qore >= 3.0
 
 %requires(reexport) DataProvider
-%requires(reexport) FileLocationHandler >= 3.0
+%requires(reexport) FileLocationHandler >= 3.25
 %requires geos
 
 %modern
