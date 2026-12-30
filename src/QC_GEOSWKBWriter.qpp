@@ -106,7 +106,7 @@ nothing GEOSWKBWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
 }
 
 //! Sets whether to include the SRID in the output
-/** @param include_srid @ref True to include the SRID
+/** @param include_srid \c True to include the SRID
 */
 nothing GEOSWKBWriter::setIncludeSRID(bool include_srid) [flags=NAMED_ARGS] {
     GEOSWKBWriter_setIncludeSRID_r(geos_get_context(), w->getWriter(), include_srid ? 1 : 0);

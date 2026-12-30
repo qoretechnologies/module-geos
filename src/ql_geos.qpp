@@ -587,7 +587,7 @@ GEOSGeometry geos_create_collection(list geometries, int geometry_type) [flags=N
     @par Example:
     @code{.py}
 GEOSGeometry empty = geos_create_empty_collection(GEOS_MULTIPOINT);
-assertTrue(empty.isEmpty());
+printf("%y\n", empty.isEmpty());  # True
     @endcode
 
     @throw GEOS-ERROR error creating empty collection
@@ -609,7 +609,7 @@ GEOSGeometry geos_create_empty_collection(int geometry_type) [flags=NAMED_ARGS] 
 //! Tests whether a DE-9IM intersection matrix matches a pattern
 /** @param matrix the 9-character DE-9IM intersection matrix string
     @param pattern the pattern to match against (may contain wildcards: T, F, *, 0-9)
-    @return @ref True if the matrix matches the pattern
+    @return \c True if the matrix matches the pattern
 
     @par Example:
     @code{.py}
@@ -709,7 +709,7 @@ string make_geojson(GEOSGeometry[QoreGEOSGeometry] geometry, int indent = -1) [f
     @par Example:
     @code{.py}
 GEOSGeometry rect = geos_create_rectangle(0, 0, 10, 20);
-assertEq(200.0, rect.area());
+printf("%g\n", rect.area());  # 200
     @endcode
 
     @throw GEOS-ERROR error creating rectangle
