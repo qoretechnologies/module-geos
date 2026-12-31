@@ -40,6 +40,7 @@
 
 #include <geos_c.h>
 
+#include <climits>
 #include <string>
 
 // Thread-local GEOS context management
@@ -56,7 +57,9 @@ DLLLOCAL GEOSContextHandle_t geos_get_context();
 // Returns true if an error was raised (caller should return).
 DLLLOCAL bool check_geos_error(ExceptionSink* xsink, const char* err_code, const char* desc);
 
-// check_geos_error helper only
+// Returns true if the value fits in the C type int that GEOS takes; otherwise raises GEOS-ERROR and returns false.
+// name is the name of the argument.
+DLLLOCAL bool geos_check_int(int64 value, const char* name, ExceptionSink* xsink);
 
 // Sets the private data of a new object, or raises GEOS-ERROR if GEOS did not create the object that data holds;
 // geos_error_msg must be cleared before data is created

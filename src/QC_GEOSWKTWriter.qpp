@@ -82,8 +82,13 @@ nothing GEOSWKTWriter::setTrim(bool enabled) [flags=NAMED_ARGS] {
 
 //! Sets the rounding precision for coordinates
 /** @param precision the number of decimal places
+
+    @throw GEOS-ERROR \a precision is out of the range of a 32-bit integer
 */
 nothing GEOSWKTWriter::setRoundingPrecision(int precision) [flags=NAMED_ARGS] {
+    if (!geos_check_int(precision, "precision", xsink)) {
+        return QoreValue();
+    }
     w->locked([&] (GEOSWKTWriter* writer) {
         GEOSWKTWriter_setRoundingPrecision_r(geos_get_context(), writer, precision);
     });
@@ -91,8 +96,13 @@ nothing GEOSWKTWriter::setRoundingPrecision(int precision) [flags=NAMED_ARGS] {
 
 //! Sets the output dimension (2 or 3)
 /** @param dimension the output dimension
+
+    @throw GEOS-ERROR \a dimension is out of the range of a 32-bit integer
 */
 nothing GEOSWKTWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
+    if (!geos_check_int(dimension, "dimension", xsink)) {
+        return QoreValue();
+    }
     w->locked([&] (GEOSWKTWriter* writer) {
         GEOSWKTWriter_setOutputDimension_r(geos_get_context(), writer, dimension);
     });

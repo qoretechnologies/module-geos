@@ -533,6 +533,9 @@ GEOSGeometry mp = geos_create_collection(
 
 */
 GEOSGeometry geos_create_collection(list geometries, int geometry_type) [flags=NAMED_ARGS] {
+    if (!geos_check_int(geometry_type, "geometry_type", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
 
@@ -600,6 +603,9 @@ printf("%y\n", empty.isEmpty());  # True
 
 */
 GEOSGeometry geos_create_empty_collection(int geometry_type) [flags=NAMED_ARGS] {
+    if (!geos_check_int(geometry_type, "geometry_type", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeometry* geom = GEOSGeom_createEmptyCollection_r(ctx, geometry_type);
@@ -685,6 +691,9 @@ string pretty = make_geojson(geom, 2);
 
 */
 string make_geojson(GEOSGeometry[QoreGEOSGeometry] geometry, int indent = -1) [flags=NAMED_ARGS] {
+    if (!geos_check_int(indent, "indent", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeoJSONWriter* writer = GEOSGeoJSONWriter_create_r(ctx);
@@ -843,6 +852,9 @@ printf("assignments: %y\n", result.assignments);
 */
 hash<auto> geos_cluster_dbscan(GEOSGeometry[QoreGEOSGeometry] geometry, float eps, int min_points) [flags=NAMED_ARGS] {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 14)
+    if (!geos_check_int(min_points, "min_points", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSClusterInfo* info = GEOSClusterDBSCAN_r(ctx, geometry->getGeometry(), eps, min_points);

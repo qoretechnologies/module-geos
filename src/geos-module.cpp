@@ -63,6 +63,7 @@ static thread_local GEOSContextHandle_t tl_geos_ctx = nullptr;
 /* No GEOS object keeps a pointer to the context that it was made with, so objects can be used and destroyed in other
    threads afterwards.  The destructor runs after Qore has released all data of the thread.  The handle is a variable of
    its own without a destructor, so that a later call in the same thread finds no context instead of a released one.
+   GEOS_finish_r() calls no message handler, so geos_error_msg may have been destroyed before.
 */
 struct GeosContextCleanup {
     // set when the thread has a context; the write makes the object of the thread, so that its destructor runs
@@ -103,6 +104,15 @@ bool check_geos_error(ExceptionSink* xsink, const char* err_code, const char* de
         xsink->raiseException(err_code, "%s: %s", desc, msg.c_str());
         return true;
     }
+    return false;
+}
+
+bool geos_check_int(int64 value, const char* name, ExceptionSink* xsink) {
+    if (value >= INT_MIN && value <= INT_MAX) {
+        return true;
+    }
+    xsink->raiseException("GEOS-ERROR", "argument '%s' is out of the range of a 32-bit integer; value: " QLLD, name,
+        value);
     return false;
 }
 

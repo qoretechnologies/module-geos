@@ -98,8 +98,13 @@ string GEOSWKBWriter::writeHEX(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=N
 
 //! Sets the byte order for WKB output
 /** @param order 0 for big-endian (XDR), 1 for little-endian (NDR)
+
+    @throw GEOS-ERROR \a order is out of the range of a 32-bit integer
 */
 nothing GEOSWKBWriter::setByteOrder(int order) [flags=NAMED_ARGS] {
+    if (!geos_check_int(order, "order", xsink)) {
+        return QoreValue();
+    }
     w->locked([&] (GEOSWKBWriter* writer) {
         GEOSWKBWriter_setByteOrder_r(geos_get_context(), writer, order);
     });
@@ -107,8 +112,13 @@ nothing GEOSWKBWriter::setByteOrder(int order) [flags=NAMED_ARGS] {
 
 //! Sets the output dimension (2 or 3)
 /** @param dimension the output dimension
+
+    @throw GEOS-ERROR \a dimension is out of the range of a 32-bit integer
 */
 nothing GEOSWKBWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
+    if (!geos_check_int(dimension, "dimension", xsink)) {
+        return QoreValue();
+    }
     w->locked([&] (GEOSWKBWriter* writer) {
         GEOSWKBWriter_setOutputDimension_r(geos_get_context(), writer, dimension);
     });

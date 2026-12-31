@@ -37,6 +37,7 @@ public class GeosTest inherits QUnit::Test {
         addTestCase("STRtree nearest item", \strtreeNearestTests());
         addTestCase("STRtree insert and index", \strtreeInsertTests());
         addTestCase("objects used by several threads", \threadTests());
+        addTestCase("range of integer arguments", \integerRangeTests());
         addTestCase("standalone functions", \standaloneFunctionTests());
         addTestCase("geometry collections", \geometryCollectionTests());
         addTestCase("SRID", \sridTests());
@@ -523,6 +524,10 @@ public class GeosTest inherits QUnit::Test {
         assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(1); }, NOTHING, "node capacity 1");
         assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(0); }, NOTHING, "node capacity 0");
         assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(-1); }, NOTHING, "node capacity -1");
+        assertThrows("GEOS-ERROR", "at most 2147483647", sub () { new GEOSSTRtree(2147483648); }, NOTHING,
+            "node capacity 2147483648");
+        assertThrows("GEOS-ERROR", "at most 2147483647", sub () { new GEOSSTRtree(4294967297); }, NOTHING,
+            "node capacity 4294967297");
         GEOSSTRtree tree4(2);
         for (int i = 0; i < 5; ++i) {
             tree4.insert(parse_wkt(sprintf("POINT (%d 0)", i)), i);
@@ -718,6 +723,61 @@ public class GeosTest inherits QUnit::Test {
             index.insert(pt, "new");
             assertEq("new", index.nearestItem(pt), "index of another thread");
         }
+    }
+
+    integerRangeTests() {
+        GEOSGeometry geom = parse_wkt("LINESTRING (0 0, 10 0, 10 10)");
+        geom.setSRID(4326);
+        GEOSWKTWriter wkt();
+        GEOSWKBWriter wkb();
+        GEOSGeoJSONWriter geojson();
+        string wkt_before = wkt.write(geom);
+        string wkb_before = wkb.writeHEX(geom);
+
+        foreach int value in ((2147483648, 4294967297, -2147483649)) {
+            checkIntegerRefused("dimension", value, sub () { wkt.setOutputDimension(value); });
+            checkIntegerRefused("precision", value, sub () { wkt.setRoundingPrecision(value); });
+            checkIntegerRefused("dimension", value, sub () { wkb.setOutputDimension(value); });
+            checkIntegerRefused("order", value, sub () { wkb.setByteOrder(value); });
+            checkIntegerRefused("indent", value, sub () { geojson.write(geom, value); });
+            checkIntegerRefused("indent", value, sub () { geom.toGeoJSON(value); });
+            checkIntegerRefused("indent", value, sub () { make_geojson(geom, value); });
+            checkIntegerRefused("srid", value, sub () { geom.setSRID(value); });
+            checkIntegerRefused("quad_segments", value, sub () { geom.buffer(1.0, value); });
+            checkIntegerRefused("quad_segments", value, sub () { geom.bufferWithStyle(1.0, value); });
+            checkIntegerRefused("end_cap_style", value, sub () { geom.bufferWithStyle(1.0, 8, value); });
+            checkIntegerRefused("join_style", value, sub () { geom.bufferWithStyle(1.0, 8, 1, value); });
+            checkIntegerRefused("quad_segments", value, sub () { geom.offsetCurve(1.0, value); });
+            checkIntegerRefused("join_style", value, sub () { geom.offsetCurve(1.0, 8, value); });
+            checkIntegerRefused("precision_flags", value, sub () { geom.setPrecision(1.0, value); });
+            checkIntegerRefused("method", value, sub () { geom.makeValidWithParams(value); });
+            checkIntegerRefused("geometry_type", value, sub () { geos_create_collection((geom,), value); });
+            checkIntegerRefused("geometry_type", value, sub () { geos_create_empty_collection(value); });
+            if (m_geos314) {
+                checkIntegerRefused("dimension", value, sub () { geojson.setOutputDimension(value); });
+                checkIntegerRefused("min_points", value, sub () { geos_cluster_dbscan(geom, 1.0, value); });
+            }
+        }
+
+        # an index is compared with the number of elements
+        assertThrows("GEOS-ERROR", "geometry index 4294967296 out of range", sub () {
+            geom.getGeometryN(4294967296);
+        });
+        assertThrows("GEOS-ERROR", "point index 4294967296 out of range", sub () { geom.getPointN(4294967296); });
+        GEOSGeometry polygon = parse_wkt("POLYGON ((0 0, 9 0, 9 9, 0 0), (3 1, 4 1, 4 2, 3 1))");
+        assertThrows("GEOS-ERROR", "interior ring index 4294967296 out of range", sub () {
+            polygon.getInteriorRingN(4294967296);
+        });
+
+        # nothing has changed
+        assertEq(4326, geom.getSRID());
+        assertEq(wkt_before, wkt.write(geom));
+        assertEq(wkb_before, wkb.writeHEX(geom));
+    }
+
+    private checkIntegerRefused(string name, int value, code test) {
+        assertThrows("GEOS-ERROR", sprintf("argument '%s' is out of the range", name), test, NOTHING,
+            sprintf("%s: %d", name, value));
     }
 
     # calls the code in several threads that start together; the arguments are the number of the thread and args

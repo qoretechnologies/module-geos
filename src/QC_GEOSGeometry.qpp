@@ -516,6 +516,9 @@ list<hash<GEOSCoordinate>> GEOSGeometry::nearestPoints(GEOSGeometry[QoreGEOSGeom
     @throw GEOS-ERROR error computing buffer
 */
 GEOSGeometry GEOSGeometry::buffer(float width, int quad_segments = 8) [flags=NAMED_ARGS] {
+    if (!geos_check_int(quad_segments, "quad_segments", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeometry* result = GEOSBuffer_r(ctx, g->getGeometry(), width, quad_segments);
@@ -778,8 +781,13 @@ int GEOSGeometry::getSRID() [flags=RET_VALUE_ONLY] {
 
 //! Sets the SRID (Spatial Reference System Identifier) of this geometry
 /** @param srid the SRID to set
+
+    @throw GEOS-ERROR \a srid is out of the range of a 32-bit integer
 */
 nothing GEOSGeometry::setSRID(int srid) [flags=NAMED_ARGS] {
+    if (!geos_check_int(srid, "srid", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     GEOSSetSRID_r(ctx, g->getGeometry(), srid);
 }
@@ -869,7 +877,7 @@ GEOSGeometry GEOSGeometry::getGeometryN(int index) [flags=NAMED_ARGS] {
     geos_error_msg.clear();
     int num = GEOSGetNumGeometries_r(ctx, g->getGeometry());
     if (index < 0 || index >= num) {
-        xsink->raiseException("GEOS-ERROR", "geometry index %d out of range (0..%d)", (int)index, num - 1);
+        xsink->raiseException("GEOS-ERROR", "geometry index " QLLD " out of range (0..%d)", index, num - 1);
         return QoreValue();
     }
     const GEOSGeometry* sub = GEOSGetGeometryN_r(ctx, g->getGeometry(), index);
@@ -1380,7 +1388,7 @@ GEOSGeometry GEOSGeometry::getInteriorRingN(int index) [flags=NAMED_ARGS] {
         return QoreValue();
     }
     if (index < 0 || index >= num) {
-        xsink->raiseException("GEOS-ERROR", "interior ring index %d out of range (0..%d)", (int)index, num - 1);
+        xsink->raiseException("GEOS-ERROR", "interior ring index " QLLD " out of range (0..%d)", index, num - 1);
         return QoreValue();
     }
     const GEOSGeometry* ring = GEOSGetInteriorRingN_r(ctx, g->getGeometry(), index);
@@ -1485,7 +1493,7 @@ GEOSGeometry GEOSGeometry::getPointN(int index) [flags=NAMED_ARGS] {
         return QoreValue();
     }
     if (index < 0 || index >= num) {
-        xsink->raiseException("GEOS-ERROR", "point index %d out of range (0..%d)", (int)index, num - 1);
+        xsink->raiseException("GEOS-ERROR", "point index " QLLD " out of range (0..%d)", index, num - 1);
         return QoreValue();
     }
     GEOSGeometry* result = GEOSGeomGetPointN_r(ctx, g->getGeometry(), index);
@@ -1615,6 +1623,9 @@ GEOSGeometry valid = invalid.makeValidWithParams(GEOS_MAKE_VALID_STRUCTURE, Fals
 
 */
 GEOSGeometry GEOSGeometry::makeValidWithParams(int method = 0, bool keep_collapsed = False) [flags=NAMED_ARGS] {
+    if (!geos_check_int(method, "method", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
 
@@ -1803,6 +1814,11 @@ GEOSGeometry buf = line.bufferWithStyle(2.0, 8, GEOSBUF_CAP_FLAT, GEOSBUF_JOIN_R
 */
 GEOSGeometry GEOSGeometry::bufferWithStyle(float width, int quad_segments = 8, int end_cap_style = 1,
     int join_style = 1, float mitre_limit = 5.0) [flags=NAMED_ARGS] {
+    if (!geos_check_int(quad_segments, "quad_segments", xsink)
+            || !geos_check_int(end_cap_style, "end_cap_style", xsink)
+            || !geos_check_int(join_style, "join_style", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeometry* result = GEOSBufferWithStyle_r(ctx, g->getGeometry(), width, quad_segments,
@@ -1836,6 +1852,9 @@ GEOSGeometry offset = line.offsetCurve(2.0);
 */
 GEOSGeometry GEOSGeometry::offsetCurve(float width, int quad_segments = 8, int join_style = 1,
     float mitre_limit = 5.0) [flags=NAMED_ARGS] {
+    if (!geos_check_int(quad_segments, "quad_segments", xsink) || !geos_check_int(join_style, "join_style", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeometry* result = GEOSOffsetCurve_r(ctx, g->getGeometry(), width, quad_segments,
@@ -1864,6 +1883,9 @@ string pretty = pt.toGeoJSON(2);    # pretty-printed
 
 */
 string GEOSGeometry::toGeoJSON(int indent = -1) [flags=NAMED_ARGS] {
+    if (!geos_check_int(indent, "indent", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeoJSONWriter* writer = GEOSGeoJSONWriter_create_r(ctx);
@@ -2692,6 +2714,9 @@ printf("precision: %f\n", snapped.getPrecision());
     @since geos 1.2
 */
 GEOSGeometry GEOSGeometry::setPrecision(float grid_size, int precision_flags = 0) [flags=NAMED_ARGS] {
+    if (!geos_check_int(precision_flags, "precision_flags", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     GEOSGeometry* result = GEOSGeom_setPrecision_r(ctx, g->getGeometry(), grid_size, precision_flags);

@@ -23,6 +23,9 @@
     other. For everything else, such as a @ref Qore::GEOS::GEOSGeometry "GEOSGeometry", use an
     object in one thread at a time.
 
+    Integer arguments that are given to GEOS must be in the range of a 32-bit integer; another value raises a
+    \c GEOS-ERROR exception.
+
     The underlying geometry functionality is provided by <a href="https://libgeos.org">GEOS (libgeos)</a>.
 
     The module has two layers:
