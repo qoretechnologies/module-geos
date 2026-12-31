@@ -47,11 +47,17 @@ static void strtree_query_callback(void* item, void* userdata) {
     ctx->result->operator->()->push(entry->item, ctx->xsink);
 }
 
-// Nearest item callback for STRtree
-static int strtree_nearest_callback(const void* item, const void* queryItem, double* distance, void* userdata) {
-    // This callback computes distance between items for nearest-neighbor search.
-    // GEOS uses the geometry envelopes for the index, so we just return 1 to
-    // indicate we accept the item and let GEOS use its internal distance logic.
+// Nearest item callback for STRtree: sets the distance between the two items; returns 0 if it cannot be calculated
+static int strtree_nearest_callback(const void* item1, const void* item2, double* distance, void* userdata) {
+    NearestCallbackContext* ctx = static_cast<NearestCallbackContext*>(userdata);
+    // the search item is the context itself; every other item is an entry of the tree
+    auto get_geom = [ctx] (const void* item) -> const GEOSGeometry* {
+        return item == ctx ? ctx->geom : static_cast<const TreeEntry*>(item)->geom->getGeometry();
+    };
+    if (!GEOSDistance_r(geos_get_context(), get_geom(item1), get_geom(item2), distance)) {
+        ctx->failed = true;
+        return 0;
+    }
     return 1;
 }
 
@@ -134,10 +140,14 @@ list<auto> GEOSSTRtree::query(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NA
 }
 
 //! Returns the nearest item to the given geometry
-/** @param geometry the query geometry
-    @return the user data of the nearest item, or \c nothing if the tree is empty
+/** The nearest item is the one whose geometry has the smallest distance to the query geometry, as returned by
+    GEOSGeometry::distance().  If several items have this distance, one of them is returned.
 
-    @throw GEOS-ERROR error in nearest query
+    @param geometry the query geometry
+    @return the user data of the nearest item, or \c nothing if the tree is empty or \a geometry is an empty geometry;
+    an item with an empty geometry is never returned, and a tree that has only such items gives \c nothing
+
+    @throw GEOS-ERROR error in nearest query, for example if the distance to an item cannot be calculated
 */
 auto GEOSSTRtree::nearestItem(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAMED_ARGS] {
 
@@ -147,12 +157,25 @@ auto GEOSSTRtree::nearestItem(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NA
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
 
-    // use the first entry as the initial item for the search
-    const TreeEntry* nearest = static_cast<const TreeEntry*>(
-        GEOSSTRtree_nearest_generic_r(ctx, t->getTree(), geometry->getGeometry(),
-            geometry->getGeometry(), strtree_nearest_callback, nullptr));
+    // an empty geometry has no distance to other geometries
+    NearestCallbackContext nctx{geometry->getGeometry()};
+    const TreeEntry* nearest = nullptr;
+    switch (GEOSisEmpty_r(ctx, nctx.geom)) {
+        case 0:
+            nearest = static_cast<const TreeEntry*>(GEOSSTRtree_nearest_generic_r(ctx, t->getTree(), &nctx,
+                nctx.geom, strtree_nearest_callback, &nctx));
+            break;
+        case 1:
+            return QoreValue();
+        default:
+            nctx.failed = true;
+            break;
+    }
     if (!nearest) {
-        check_geos_error(xsink, "GEOS-ERROR", "nearestItem");
+        // GEOS does not index empty geometries: without an error, the tree has no other items
+        if (!check_geos_error(xsink, "GEOS-ERROR", "nearestItem") && nctx.failed) {
+            xsink->raiseException("GEOS-ERROR", "nearestItem: error calculating the distance to an item");
+        }
         return QoreValue();
     }
     nearest->item.refSelf();

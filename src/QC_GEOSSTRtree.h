@@ -34,16 +34,19 @@
 #include <vector>
 
 struct TreeEntry {
-    QoreObject* geomObj;   // strong ref to geometry QoreObject
-    QoreValue item;        // user data associated with the geometry
+    QoreObject* geomObj;    // strong ref to geometry QoreObject
+    QoreGEOSGeometry* geom; // strong ref to the geometry, which nearest queries read
+    QoreValue item;         // user data associated with the geometry
 
-    TreeEntry(QoreObject* go, QoreValue it) : geomObj(go), item(it) {
+    TreeEntry(QoreObject* go, QoreGEOSGeometry* g, QoreValue it) : geomObj(go), geom(g), item(it) {
         geomObj->ref();
+        geom->ref();
         item.refSelf();
     }
 
     ~TreeEntry() {
         geomObj->deref(nullptr);
+        geom->deref(nullptr);
         item.discard(nullptr);
     }
 };
@@ -53,6 +56,12 @@ struct QueryCallbackContext {
     ReferenceHolder<QoreListNode>* result;
     ExceptionSink* xsink;
     int count;
+};
+
+// Nearest query callback context
+struct NearestCallbackContext {
+    const GEOSGeometry* geom;   // the search geometry
+    bool failed = false;        // set if a distance cannot be calculated
 };
 
 class QoreGEOSSTRtree : public AbstractPrivateData {
@@ -77,7 +86,7 @@ public:
     }
 
     DLLLOCAL void insert(QoreObject* geomObj, QoreGEOSGeometry* geom, QoreValue item) {
-        TreeEntry* entry = new TreeEntry(geomObj, item);
+        TreeEntry* entry = new TreeEntry(geomObj, geom, item);
         entries.push_back(entry);
         GEOSSTRtree_insert_r(geos_get_context(), tree, geom->getGeometry(), entry);
     }

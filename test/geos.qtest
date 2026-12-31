@@ -34,6 +34,7 @@ public class GeosTest inherits QUnit::Test {
         addTestCase("WKB reader/writer", \wkbReaderWriterTests());
         addTestCase("prepared geometry", \preparedGeometryTests());
         addTestCase("STRtree", \strtreeTests());
+        addTestCase("STRtree nearest item", \strtreeNearestTests());
         addTestCase("standalone functions", \standaloneFunctionTests());
         addTestCase("geometry collections", \geometryCollectionTests());
         addTestCase("SRID", \sridTests());
@@ -486,9 +487,9 @@ public class GeosTest inherits QUnit::Test {
         # nearestItem
         GEOSGeometry near_pt = parse_wkt("POINT (1.1 1.1)");
         auto nearest = tree.nearestItem(near_pt);
-        # nearest should be one of our items
-        assertTrue(nearest == "item1" || nearest == "item2" || nearest == "item3",
-            "nearestItem returns a valid item");
+        assertEq("item1", nearest, "nearestItem returns the nearest item");
+        assertEq("item2", tree.nearestItem(parse_wkt("POINT (3 3)")), "nearest item is the second one");
+        assertEq("item3", tree.nearestItem(parse_wkt("POINT (90 90)")), "nearest item is the last one");
 
         # STRtree with complex data types
         GEOSSTRtree tree2(4);
@@ -506,6 +507,62 @@ public class GeosTest inherits QUnit::Test {
         tree3.insert(parse_wkt("POINT (5 5)"), "single");
         auto nearest3 = tree3.nearestItem(parse_wkt("POINT (0 0)"));
         assertEq("single", nearest3, "nearestItem with single item");
+    }
+
+    strtreeNearestTests() {
+        # more items than the node capacity
+        GEOSSTRtree tree(4);
+        for (int i = 0; i < 100; ++i) {
+            tree.insert(parse_wkt(sprintf("POINT (%d %d)", (i % 10) * 10, (i / 10) * 10)), i);
+        }
+        for (int i = 0; i < 100; ++i) {
+            assertEq(i, tree.nearestItem(parse_wkt(sprintf("POINT (%d %d)", (i % 10) * 10 + 3, (i / 10) * 10 - 4))),
+                sprintf("item %d of 100", i));
+        }
+
+        # the distance is that of the geometries, not of their envelopes: the point is in the envelope of the line and
+        # in the envelope of the polygon
+        GEOSSTRtree shapes(10);
+        shapes.insert(parse_wkt("LINESTRING (0 0, 0 100, 100 100)"), "line");
+        shapes.insert(parse_wkt("POLYGON ((0 0, 100 0, 100 100, 95 5, 0 0))"), "polygon");
+        shapes.insert(parse_wkt("POINT (60 40)"), "point");
+        assertEq("point", shapes.nearestItem(parse_wkt("POINT (50 50)")), "point in the envelope of a line");
+        assertEq("line", shapes.nearestItem(parse_wkt("POINT (2 90)")), "nearest line");
+        assertEq("polygon", shapes.nearestItem(parse_wkt("POINT (98 20)")), "point in the polygon");
+        assertEq("point", shapes.nearestItem(parse_wkt("LINESTRING (55 45, 60 45)")), "search with a line");
+
+        # empty geometries
+        GEOSGeometry empty = parse_wkt("POINT EMPTY");
+        GEOSGeometry pt = parse_wkt("POINT (1 1)");
+        GEOSSTRtree tree1(10);
+        assertEq(NOTHING, tree1.nearestItem(pt), "empty tree");
+        tree1.insert(empty, "empty");
+        assertEq(1, tree1.size());
+        assertEq(NOTHING, tree1.nearestItem(pt), "tree with only an empty geometry");
+        GEOSSTRtree tree2(10);
+        tree2.insert(empty, "empty");
+        tree2.insert(parse_wkt("POINT (50 50)"), "point");
+        assertEq("point", tree2.nearestItem(pt), "an empty geometry is never the nearest");
+        assertEq(NOTHING, tree2.nearestItem(empty), "search with an empty geometry");
+
+        # an item whose distance GEOS may not be able to calculate: the result is the same as with distance()
+        if (m_geos314) {
+            GEOSGeometry curve = parse_wkt("CIRCULARSTRING (0 0, 1 1, 2 0)");
+            GEOSSTRtree tree3(10);
+            tree3.insert(curve, "curve");
+            bool has_distance = True;
+            try {
+                pt.distance(curve);
+            } catch (hash<ExceptionInfo> ex) {
+                assertEq("GEOS-ERROR", ex.err);
+                has_distance = False;
+            }
+            if (has_distance) {
+                assertEq("curve", tree3.nearestItem(pt), "item with a curve");
+            } else {
+                assertThrows("GEOS-ERROR", "nearestItem", sub () { tree3.nearestItem(pt); });
+            }
+        }
     }
 
     standaloneFunctionTests() {
@@ -1964,7 +2021,7 @@ public class GeosTest inherits QUnit::Test {
         tree.insert(geometry: pt2, item: "pt2");
         assertEq(2, tree.query(geometry: geos_create_rectangle(xmin: 0.0, ymin: 0.0, xmax: 5.0, ymax: 5.0)).size(),
             "named STRtree query");
-        assertTrue(exists tree.nearestItem(geometry: parse_wkt(wkt: "POINT (1 2)")), "named STRtree nearest");
+        assertEq("pt", tree.nearestItem(geometry: parse_wkt(wkt: "POINT (1 2)")), "named STRtree nearest");
     }
 
     miscUtilityTests() {
