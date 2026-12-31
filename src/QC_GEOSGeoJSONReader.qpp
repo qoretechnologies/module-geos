@@ -45,7 +45,8 @@ qclass GEOSGeoJSONReader [arg=QoreGEOSGeoJSONReader* r; ns=Qore::GEOS];
 /**
 */
 GEOSGeoJSONReader::constructor() {
-    self->setPrivate(CID_GEOSGEOJSONREADER, new QoreGEOSGeoJSONReader());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSGEOJSONREADER, new QoreGEOSGeoJSONReader(), "GEOSGeoJSONReader", xsink);
 }
 
 //! Reads a GeoJSON string and returns a GEOSGeometry object

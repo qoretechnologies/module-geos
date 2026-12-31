@@ -43,7 +43,8 @@ qclass GEOSWKBWriter [arg=QoreGEOSWKBWriter* w; ns=Qore::GEOS];
 /**
 */
 GEOSWKBWriter::constructor() {
-    self->setPrivate(CID_GEOSWKBWRITER, new QoreGEOSWKBWriter());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSWKBWRITER, new QoreGEOSWKBWriter(), "GEOSWKBWriter", xsink);
 }
 
 //! Writes a geometry to WKB binary data

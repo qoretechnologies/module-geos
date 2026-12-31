@@ -45,8 +45,8 @@ for (int i = 0; i < 1000; ++i) {
 }
     @endcode
 
-    @note The prepared geometry holds a strong reference to the source
-    GEOSGeometry QoreObject, preventing it from being garbage collected.
+    @note The prepared geometry has a copy of the geometry that it was made from, as it was when GEOSGeometry::prepare()
+    was called; later changes of the source object do not affect it.
 
 */
 qclass GEOSPreparedGeometry [arg=QoreGEOSPreparedGeometry* pg; ns=Qore::GEOS];

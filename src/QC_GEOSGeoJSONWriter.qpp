@@ -45,7 +45,8 @@ qclass GEOSGeoJSONWriter [arg=QoreGEOSGeoJSONWriter* w; ns=Qore::GEOS];
 /**
 */
 GEOSGeoJSONWriter::constructor() {
-    self->setPrivate(CID_GEOSGEOJSONWRITER, new QoreGEOSGeoJSONWriter());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSGEOJSONWRITER, new QoreGEOSGeoJSONWriter(), "GEOSGeoJSONWriter", xsink);
 }
 
 //! Writes a geometry to a GeoJSON string

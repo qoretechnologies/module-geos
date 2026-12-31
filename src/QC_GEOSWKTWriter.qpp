@@ -44,7 +44,8 @@ qclass GEOSWKTWriter [arg=QoreGEOSWKTWriter* w; ns=Qore::GEOS];
 /**
 */
 GEOSWKTWriter::constructor() {
-    self->setPrivate(CID_GEOSWKTWRITER, new QoreGEOSWKTWriter());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSWKTWRITER, new QoreGEOSWKTWriter(), "GEOSWKTWriter", xsink);
 }
 
 //! Writes a geometry to a WKT string

@@ -32,19 +32,16 @@
 
 class QoreGEOSPreparedGeometry : public AbstractPrivateData {
 public:
-    // pg: the prepared geometry pointer (owned by GEOS, tied to source geometry lifetime)
-    // source_obj: the QoreObject for the source GEOSGeometry (strong ref to prevent GC)
-    DLLLOCAL QoreGEOSPreparedGeometry(const GEOSPreparedGeometry* pg, QoreObject* source_obj)
-        : prep(pg), sourceObj(source_obj) {
+    // pg: the prepared geometry
+    // geom: the geometry that pg was made from, which GEOS reads as long as pg exists; nobody else uses it
+    // both are destroyed with this object
+    DLLLOCAL QoreGEOSPreparedGeometry(const GEOSPreparedGeometry* pg, GEOSGeometry* geom) : prep(pg), geom(geom) {
     }
 
     DLLLOCAL virtual ~QoreGEOSPreparedGeometry() {
-        if (prep) {
-            GEOSPreparedGeom_destroy_r(geos_get_context(), prep);
-        }
-        if (sourceObj) {
-            sourceObj->deref(nullptr);
-        }
+        GEOSContextHandle_t ctx = geos_get_context();
+        GEOSPreparedGeom_destroy_r(ctx, prep);
+        GEOSGeom_destroy_r(ctx, geom);
     }
 
     // calls f with the prepared geometry while no other thread uses it: GEOS builds indexes in it when they are needed
@@ -57,7 +54,7 @@ public:
 private:
     QoreThreadLock lock;
     const GEOSPreparedGeometry* prep;
-    QoreObject* sourceObj;
+    GEOSGeometry* geom;
 };
 
 #endif

@@ -42,6 +42,11 @@ public:
         }
     }
 
+    // false if GEOS did not create the object
+    DLLLOCAL bool isValid() const {
+        return reader;
+    }
+
     // calls f with the GEOS reader while no other thread uses it
     template <typename F>
     DLLLOCAL auto locked(F f) {

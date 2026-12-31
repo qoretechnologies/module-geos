@@ -100,6 +100,11 @@ public:
         }
     }
 
+    // false if GEOS did not create the tree
+    DLLLOCAL bool isValid() const {
+        return tree;
+    }
+
     // Adds an entry and takes it over from the holder; returns false without any change in case of an error
     DLLLOCAL bool insert(std::unique_ptr<TreeEntry>& entry);
 

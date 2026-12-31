@@ -19,8 +19,8 @@
 
     Several threads can share a @ref Qore::GEOS::GEOSSTRtree "GEOSSTRtree", a
     @ref Qore::GEOS::GEOSPreparedGeometry "GEOSPreparedGeometry", and a reader or writer object, as long as the geometries
-    in the tree and the geometry that was prepared are not used in any other way at the same time; the GEOS calls on the
-    same object run one after the other. For everything else, such as a @ref Qore::GEOS::GEOSGeometry "GEOSGeometry", use an
+    in the tree are not used in any other way at the same time; the GEOS calls on the same object run one after the
+    other. For everything else, such as a @ref Qore::GEOS::GEOSGeometry "GEOSGeometry", use an
     object in one thread at a time.
 
     The underlying geometry functionality is provided by <a href="https://libgeos.org">GEOS (libgeos)</a>.

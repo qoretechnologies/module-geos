@@ -58,6 +58,20 @@ DLLLOCAL bool check_geos_error(ExceptionSink* xsink, const char* err_code, const
 
 // check_geos_error helper only
 
+// Sets the private data of a new object, or raises GEOS-ERROR if GEOS did not create the object that data holds;
+// geos_error_msg must be cleared before data is created
+template <typename T>
+DLLLOCAL void geos_set_private(QoreObject* self, qore_classid_t cid, T* data, const char* what, ExceptionSink* xsink) {
+    if (!data->isValid()) {
+        data->deref(xsink);
+        if (!check_geos_error(xsink, "GEOS-ERROR", what)) {
+            xsink->raiseException("GEOS-ERROR", "%s: GEOS cannot create the object", what);
+        }
+        return;
+    }
+    self->setPrivate(cid, data);
+}
+
 // hashdecl pointers
 DLLLOCAL extern const TypedHashDecl* hashdeclGEOSCoordinate;
 DLLLOCAL extern const TypedHashDecl* hashdeclGEOSVersionInfo;

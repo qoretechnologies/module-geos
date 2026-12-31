@@ -204,15 +204,23 @@ list<auto> results = tree.query(query_env);
 qclass GEOSSTRtree [arg=QoreGEOSSTRtree* t; ns=Qore::GEOS];
 
 //! Creates a new STRtree spatial index
-/** @param node_capacity the maximum number of child nodes per internal node (default 10)
+/** @param node_capacity the maximum number of child nodes per internal node (default 10); must be at least 2
 
     @par Example:
     @code{.py}
 GEOSSTRtree tree(10);
     @endcode
+
+    @throw GEOS-ERROR \a node_capacity is less than 2; GEOS error creating the tree
 */
 GEOSSTRtree::constructor(int node_capacity = 10) [flags=NAMED_ARGS] {
-    self->setPrivate(CID_GEOSSTRTREE, new QoreGEOSSTRtree(node_capacity));
+    if (node_capacity < 2) {
+        xsink->raiseException("GEOS-ERROR", "GEOSSTRtree: the node capacity must be at least 2; value: " QLLD,
+            node_capacity);
+        return;
+    }
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSSTRTREE, new QoreGEOSSTRtree(node_capacity), "GEOSSTRtree", xsink);
 }
 
 //! Inserts a geometry and associated user data into the tree

@@ -448,6 +448,21 @@ public class GeosTest inherits QUnit::Test {
         # coveredBy
         assertTrue(pg.coveredBy(poly), "prepared coveredBy self");
 
+        # a prepared geometry does not depend on its source object
+        GEOSGeometry source = parse_wkt("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
+        GEOSPreparedGeometry pg2 = source.prepare();
+        delete source;
+        assertTrue(pg2.contains(parse_wkt("POINT (5 5)")), "contains() after the source object is deleted");
+        assertFalse(pg2.intersects(parse_wkt("POINT (15 5)")));
+        assertFloatEq(5.0, pg2.distance(parse_wkt("POINT (15 5)")), "distance() after the source object is deleted");
+        source = parse_wkt("POLYGON ((10 10, 0 10, 0 0, 10 0, 10 10))");
+        GEOSPreparedGeometry pg3 = source.prepare();
+        assertTrue(pg3.contains(parse_wkt("POINT (5 5)")));
+        source.normalize();
+        assertTrue(pg3.contains(parse_wkt("POINT (6 6)")), "contains() after normalize() of the source object");
+        assertFalse(pg3.intersects(parse_wkt("POINT (15 5)")));
+        assertFloatEq(5.0, pg3.distance(parse_wkt("POINT (15 5)")), "distance() after normalize() of the source object");
+
         # direct instantiation should fail
         assertThrows("GEOSPREPAREDGEOMETRY-CONSTRUCTOR-ERROR", sub() {
             new GEOSPreparedGeometry();
@@ -503,6 +518,16 @@ public class GeosTest inherits QUnit::Test {
         assertEq(1, r2.size(), "query with hash items");
         assertEq("origin", r2[0].name, "hash item preserved");
         assertEq(0, r2[0].value, "hash value preserved");
+
+        # node capacity
+        assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(1); }, NOTHING, "node capacity 1");
+        assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(0); }, NOTHING, "node capacity 0");
+        assertThrows("GEOS-ERROR", "at least 2", sub () { new GEOSSTRtree(-1); }, NOTHING, "node capacity -1");
+        GEOSSTRtree tree4(2);
+        for (int i = 0; i < 5; ++i) {
+            tree4.insert(parse_wkt(sprintf("POINT (%d 0)", i)), i);
+        }
+        assertEq(3, tree4.nearestItem(parse_wkt("POINT (3 1)")), "node capacity 2");
 
         # STRtree with single item
         GEOSSTRtree tree3(10);

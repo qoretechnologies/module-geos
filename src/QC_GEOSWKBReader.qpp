@@ -42,7 +42,8 @@ qclass GEOSWKBReader [arg=QoreGEOSWKBReader* r; ns=Qore::GEOS];
 /**
 */
 GEOSWKBReader::constructor() {
-    self->setPrivate(CID_GEOSWKBREADER, new QoreGEOSWKBReader());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSWKBREADER, new QoreGEOSWKBReader(), "GEOSWKBReader", xsink);
 }
 
 //! Reads WKB binary data and returns a GEOSGeometry object
