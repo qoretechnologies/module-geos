@@ -699,6 +699,25 @@ public class GeosTest inherits QUnit::Test {
 
         # a reader and writers
         runThreads(threads, \threadReadWrite(), (new GEOSWKBReader(), new GEOSWKBWriter(), new GEOSWKTWriter(), items));
+
+        # objects made in other threads are used and destroyed in this one
+        Queue objects();
+        runThreads(threads, \threadMake(), (objects,));
+        assertEq(threads, objects.size());
+        while (!objects.empty()) {
+            hash<auto> h = objects.get();
+            GEOSGeometry geom = h.geom;
+            GEOSPreparedGeometry prep = h.prepared;
+            GEOSSTRtree index = h.tree;
+            GEOSWKTReader reader = h.reader;
+            GEOSWKTWriter writer = h.writer;
+            writer.setTrim(True);
+            assertEq("POINT (5 5)", writer.write(geom.centroid()), "geometry and writer of another thread");
+            GEOSGeometry pt = reader.read("POINT (1 1)");
+            assertTrue(prep.contains(pt), "prepared geometry and reader of another thread");
+            index.insert(pt, "new");
+            assertEq("new", index.nearestItem(pt), "index of another thread");
+        }
     }
 
     # calls the code in several threads that start together; the arguments are the number of the thread and args
@@ -729,6 +748,20 @@ public class GeosTest inherits QUnit::Test {
         } catch (hash<ExceptionInfo> ex) {
             errors.push(sprintf("%s: %s", ex.err, ex.desc));
         }
+    }
+
+    private threadMake(int thread, Queue objects) {
+        GEOSGeometry geom = parse_wkt("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
+        GEOSSTRtree tree(4);
+        tree.insert(geom.centroid(), "old");
+        tree.nearestItem(geom);
+        objects.push({
+            "geom": geom,
+            "prepared": geom.prepare(),
+            "tree": tree,
+            "reader": new GEOSWKTReader(),
+            "writer": new GEOSWKTWriter(),
+        });
     }
 
     private threadInsert(int thread, GEOSSTRtree tree, int items) {

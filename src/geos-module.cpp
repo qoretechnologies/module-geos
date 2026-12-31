@@ -59,6 +59,25 @@ thread_local std::string geos_error_msg;
 // Thread-local GEOS context handle
 static thread_local GEOSContextHandle_t tl_geos_ctx = nullptr;
 
+// Releases the GEOS context of a thread when the thread ends
+/* No GEOS object keeps a pointer to the context that it was made with, so objects can be used and destroyed in other
+   threads afterwards.  The destructor runs after Qore has released all data of the thread.  The handle is a variable of
+   its own without a destructor, so that a later call in the same thread finds no context instead of a released one.
+*/
+struct GeosContextCleanup {
+    // set when the thread has a context; the write makes the object of the thread, so that its destructor runs
+    bool active = false;
+
+    DLLLOCAL ~GeosContextCleanup() {
+        if (active && tl_geos_ctx) {
+            GEOS_finish_r(tl_geos_ctx);
+            tl_geos_ctx = nullptr;
+        }
+    }
+};
+
+static thread_local GeosContextCleanup tl_geos_cleanup;
+
 static void geos_error_handler(const char* message, void* userdata) {
     geos_error_msg = message;
 }
@@ -70,6 +89,7 @@ static void geos_notice_handler(const char* message, void* userdata) {
 GEOSContextHandle_t geos_get_context() {
     if (!tl_geos_ctx) {
         tl_geos_ctx = GEOS_init_r();
+        tl_geos_cleanup.active = true;
         GEOSContext_setErrorMessageHandler_r(tl_geos_ctx, geos_error_handler, nullptr);
         GEOSContext_setNoticeMessageHandler_r(tl_geos_ctx, geos_notice_handler, nullptr);
     }
