@@ -16,7 +16,7 @@ if(DEFINED ENV{QORE_MODULE_DIR} AND NOT "$ENV{QORE_MODULE_DIR}" STREQUAL "")
     string(APPEND QORE_MODULE_DIR_FOR_DOCS ":$ENV{QORE_MODULE_DIR}")
 endif()
 
-find_package(Qore 0.9 REQUIRED)
+find_package(Qore 3.0 REQUIRED)
 find_package(GEOS REQUIRED)
 
 include_directories(${CMAKE_SOURCE_DIR}/src)

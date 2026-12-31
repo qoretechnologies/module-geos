@@ -93,20 +93,21 @@ const TypedHashDecl* hashdeclGEOSExtent = nullptr;
 
 
 GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreListNode* l,
-    ExceptionSink* xsink) {
+    const char* desc, ExceptionSink* xsink) {
     size_t size = l->size();
     if (!size) {
-        xsink->raiseException("GEOS-ERROR", "coordinate list must not be empty");
+        xsink->raiseException("GEOS-ERROR", "%s must not be empty", desc);
         return nullptr;
     }
 
     // check first element for Z dimension
-    const QoreHashNode* first = l->retrieveEntry(0).get<const QoreHashNode>();
-    bool has_z = false;
-    if (first) {
-        QoreValue zv = first->getKeyValue("z");
-        has_z = !zv.isNullOrNothing();
+    QoreCheckedValueHolder holder(xsink);
+    const QoreHashNode* first = holder.resolve<const QoreHashNode>(l->retrieveEntry(0), "GEOS-ERROR",
+        "%s element %zu", desc, static_cast<size_t>(0));
+    if (!first) {
+        return nullptr;
     }
+    bool has_z = !first->getKeyValue("z").isNullOrNothing();
 
     unsigned int dims = has_z ? 3 : 2;
     GEOSCoordSequence* cs = GEOSCoordSeq_create_r(ctx, size, dims);
@@ -120,10 +121,10 @@ GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreList
             GEOSCoordSeq_destroy_r(ctx, cs);
             return nullptr;
         }
-        const QoreHashNode* h = l->retrieveEntry(i).get<const QoreHashNode>();
+        const QoreHashNode* h = holder.resolve<const QoreHashNode>(l->retrieveEntry(i), "GEOS-ERROR",
+            "%s element %zu", desc, i);
         if (!h) {
             GEOSCoordSeq_destroy_r(ctx, cs);
-            xsink->raiseException("GEOS-ERROR", "coordinate list element %zu is not a hash", i);
             return nullptr;
         }
         double x = h->getKeyValue("x").getAsFloat();

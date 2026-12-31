@@ -397,13 +397,13 @@ GEOSGeometry line = geos_create_linestring((
 ));
     @endcode
 
-    @throw GEOS-ERROR error creating linestring or fewer than 2 coordinates
+    @throw GEOS-ERROR error creating linestring, fewer than 2 coordinates, or an element that is not a hash
 
 */
 GEOSGeometry geos_create_linestring(list coordinates) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    GEOSCoordSequence* cs = qore_list_to_coordseq(ctx, coordinates, xsink);
+    GEOSCoordSequence* cs = qore_list_to_coordseq(ctx, coordinates, "coordinate list", xsink);
     if (!cs) {
         return QoreValue();
     }
@@ -440,7 +440,8 @@ list<hash<GEOSCoordinate>> hole = (
 GEOSGeometry poly_with_hole = geos_create_polygon(ring, (hole,));
     @endcode
 
-    @throw GEOS-ERROR error creating polygon or invalid ring
+    @throw GEOS-ERROR error creating polygon, invalid ring, a hole that is not a list, or a coordinate that is not a
+        hash
 
 */
 GEOSGeometry geos_create_polygon(list exterior, *list holes) [flags=NAMED_ARGS] {
@@ -448,7 +449,7 @@ GEOSGeometry geos_create_polygon(list exterior, *list holes) [flags=NAMED_ARGS] 
     geos_error_msg.clear();
 
     // create exterior ring
-    GEOSCoordSequence* ext_cs = qore_list_to_coordseq(ctx, exterior, xsink);
+    GEOSCoordSequence* ext_cs = qore_list_to_coordseq(ctx, exterior, "coordinate list", xsink);
     if (!ext_cs) {
         return QoreValue();
     }
@@ -467,7 +468,9 @@ GEOSGeometry geos_create_polygon(list exterior, *list holes) [flags=NAMED_ARGS] 
         nholes = holes->size();
         hole_geoms = new GEOSGeometry*[nholes];
         for (size_t i = 0; i < nholes; ++i) {
-            const QoreListNode* hole_coords = holes->retrieveEntry(i).get<const QoreListNode>();
+            QoreCheckedValueHolder holder(xsink);
+            const QoreListNode* hole_coords = holder.resolve<const QoreListNode>(holes->retrieveEntry(i),
+                "GEOS-ERROR", "hole %zu", i);
             if (!hole_coords) {
                 // cleanup
                 for (size_t j = 0; j < i; ++j) {
@@ -475,10 +478,10 @@ GEOSGeometry geos_create_polygon(list exterior, *list holes) [flags=NAMED_ARGS] 
                 }
                 delete[] hole_geoms;
                 GEOSGeom_destroy_r(ctx, shell);
-                xsink->raiseException("GEOS-ERROR", "hole %zu is not a coordinate list", i);
                 return QoreValue();
             }
-            GEOSCoordSequence* hole_cs = qore_list_to_coordseq(ctx, hole_coords, xsink);
+            std::string desc = "hole " + std::to_string(i);
+            GEOSCoordSequence* hole_cs = qore_list_to_coordseq(ctx, hole_coords, desc.c_str(), xsink);
             if (!hole_cs) {
                 for (size_t j = 0; j < i; ++j) {
                     GEOSGeom_destroy_r(ctx, hole_geoms[j]);
@@ -526,7 +529,7 @@ GEOSGeometry mp = geos_create_collection(
     GEOS_MULTIPOINT);
     @endcode
 
-    @throw GEOS-ERROR error creating collection or invalid type
+    @throw GEOS-ERROR error creating collection, invalid type, or an element that is not a GEOSGeometry object
 
 */
 GEOSGeometry geos_create_collection(list geometries, int geometry_type) [flags=NAMED_ARGS] {
@@ -544,9 +547,12 @@ GEOSGeometry geos_create_collection(list geometries, int geometry_type) [flags=N
             delete[] geos_geoms;
             return QoreValue();
         }
-        QoreObject* obj = geometries->retrieveEntry(i).get<QoreObject>();
-        QoreGEOSGeometry* qg = static_cast<QoreGEOSGeometry*>(
-            obj->getReferencedPrivateData(CID_GEOSGEOMETRY, xsink));
+        QoreCheckedValueHolder holder(xsink);
+        const QoreObject* obj = holder.resolve<const QoreObject>(geometries->retrieveEntry(i), "GEOS-ERROR",
+            "element %zu", i);
+        QoreGEOSGeometry* qg = obj
+            ? static_cast<QoreGEOSGeometry*>(obj->getReferencedPrivateData(CID_GEOSGEOMETRY, xsink))
+            : nullptr;
         if (!qg) {
             for (size_t j = 0; j < i; ++j) {
                 GEOSGeom_destroy_r(ctx, geos_geoms[j]);
@@ -749,7 +755,7 @@ GEOSGeometry polys = geos_polygonize(lines);
 printf("num polygons: %d\n", polys.numGeometries());
     @endcode
 
-    @throw GEOS-ERROR error polygonizing geometries or invalid input
+    @throw GEOS-ERROR error polygonizing geometries, invalid input, or an element that is not a GEOSGeometry object
 
     @since geos 1.2
 */
@@ -767,9 +773,12 @@ GEOSGeometry geos_polygonize(list geometries) [flags=NAMED_ARGS] {
             delete[] geos_geoms;
             return QoreValue();
         }
-        QoreObject* obj = geometries->retrieveEntry(i).get<QoreObject>();
-        QoreGEOSGeometry* qg = static_cast<QoreGEOSGeometry*>(
-            obj->getReferencedPrivateData(CID_GEOSGEOMETRY, xsink));
+        QoreCheckedValueHolder holder(xsink);
+        const QoreObject* obj = holder.resolve<const QoreObject>(geometries->retrieveEntry(i), "GEOS-ERROR",
+            "element %zu", i);
+        QoreGEOSGeometry* qg = obj
+            ? static_cast<QoreGEOSGeometry*>(obj->getReferencedPrivateData(CID_GEOSGEOMETRY, xsink))
+            : nullptr;
         if (!qg) {
             for (size_t j = 0; j < i; ++j) {
                 GEOSGeom_destroy_r(ctx, geos_geoms[j]);

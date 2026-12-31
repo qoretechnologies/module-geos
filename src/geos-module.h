@@ -34,6 +34,10 @@
 
 #include <qore/Qore.h>
 
+#ifndef _QORE_HAS_CHECKED_VALUE_HOLDER
+#error this module requires Qore 3.0 or later with QoreCheckedValueHolder
+#endif
+
 #include <geos_c.h>
 
 #include <string>
@@ -83,8 +87,9 @@ DLLLOCAL extern qore_classid_t CID_GEOSGEOJSONWRITER;
 
 // Helper: convert a Qore list<hash<GEOSCoordinate>> to a GEOSCoordSequence*
 // Returns nullptr and raises a Qore exception on error. Caller owns the returned sequence.
+// desc describes the list in exceptions.
 DLLLOCAL GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreListNode* l,
-    ExceptionSink* xsink);
+    const char* desc, ExceptionSink* xsink);
 
 // QPP-generated init functions
 DLLLOCAL void init_geos_functions(QoreNamespace& ns);

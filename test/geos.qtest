@@ -62,6 +62,7 @@ public class GeosTest inherits QUnit::Test {
         addTestCase("coverage operations", \coverageOperationTests());
         addTestCase("named arguments", \namedArgumentTests());
         addTestCase("misc utilities", \miscUtilityTests());
+        addTestCase("kinds of list elements", \listElementKindTests());
 
         set_return_value(main());
     }
@@ -2019,6 +2020,60 @@ public class GeosTest inherits QUnit::Test {
             list<auto> sorted_items = sort(items);
             assertEq(("item1", "item2", "item3"), sorted_items, "iterate contains all items");
         }
+    }
+
+    listElementKindTests() {
+        # coordinates
+        assertThrows("GEOS-ERROR", "coordinate list element 0 must be a hash", sub() {
+            geos_create_linestring(("a longer string", {"x": 1, "y": 1}));
+        }, NOTHING, "first coordinate is a string");
+        assertThrows("GEOS-ERROR", "coordinate list element 1 must be a hash", sub() {
+            geos_create_linestring(({"x": 0, "y": 0}, (1, 1)));
+        }, NOTHING, "second coordinate is a list");
+        assertThrows("GEOS-ERROR", "coordinate list element 1 must be a hash", sub() {
+            geos_create_linestring(({"x": 0, "y": 0}, 1));
+        }, NOTHING, "second coordinate is an integer");
+        assertThrows("GEOS-ERROR", "coordinate list element 1 must be a hash", sub() {
+            geos_create_linestring(({"x": 0, "y": 0}, NOTHING));
+        }, NOTHING, "second coordinate has no value");
+
+        # polygon rings
+        auto ring = ({"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}, {"x": 0, "y": 0});
+        auto hole = ({"x": 4, "y": 2}, {"x": 5, "y": 2}, {"x": 5, "y": 3}, {"x": 4, "y": 2});
+        assertThrows("GEOS-ERROR", "coordinate list element 0 must be a hash", sub() {
+            geos_create_polygon((ring,));
+        }, NOTHING, "exterior ring is a list of rings");
+        assertThrows("GEOS-ERROR", "hole 0 must be a list", sub() {
+            geos_create_polygon(ring, hole);
+        }, NOTHING, "holes are a list of coordinates");
+        assertThrows("GEOS-ERROR", "hole 1 must be a list", sub() {
+            geos_create_polygon(ring, (hole, "a longer string"));
+        }, NOTHING, "second hole is a string");
+        assertThrows("GEOS-ERROR", "hole 1 element 0 must be a hash", sub() {
+            geos_create_polygon(ring, (hole, ("a longer string",), 1));
+        }, NOTHING, "coordinate of the second hole is a string");
+        assertThrows("GEOS-ERROR", "hole 0 must not be empty", sub() {
+            geos_create_polygon(ring, ((),));
+        }, NOTHING, "empty hole");
+        assertEq(1, geos_create_polygon(ring, (hole,)).getNumInteriorRings(), "polygon with a hole");
+
+        # geometries
+        GEOSGeometry pt = parse_wkt("POINT (1 1)");
+        assertThrows("GEOS-ERROR", "element 1 must be an object", sub() {
+            geos_create_collection((pt, "a longer string"), GEOS_GEOMETRYCOLLECTION);
+        }, NOTHING, "collection element is a string");
+        assertThrows("GEOS-ERROR", "element 1 must be an object", sub() {
+            geos_create_collection((pt, 1), GEOS_GEOMETRYCOLLECTION);
+        }, NOTHING, "collection element is an integer");
+        assertThrows("GEOS-ERROR", "element 0 must be an object", sub() {
+            geos_create_collection((NOTHING, pt), GEOS_GEOMETRYCOLLECTION);
+        }, NOTHING, "collection element has no value");
+        assertThrows("GEOS-ERROR", "element 1 must be an object", sub() {
+            geos_polygonize((pt, {"x": 1, "y": 1}));
+        }, NOTHING, "polygonize element is a hash");
+        assertThrows("GEOS-ERROR", "element 0 must be an object", sub() {
+            geos_polygonize((NOTHING, pt));
+        }, NOTHING, "polygonize element has no value");
     }
 
     private assertFloatEq(float expected, float actual, string msg) {

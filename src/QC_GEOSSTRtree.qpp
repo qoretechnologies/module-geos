@@ -98,10 +98,12 @@ tree.insert(geom, {"name": "feature1", "value": 42});
     @endcode
 */
 nothing GEOSSTRtree::insert(GEOSGeometry[QoreGEOSGeometry] geometry, auto item) [flags=NAMED_ARGS] {
-
-    // get the QoreObject for the geometry argument
-    QoreObject* geomObj = args->retrieveEntry(0).get<QoreObject>();
-    t->insert(geomObj, *geometry, item);
+    // get the QoreObject for the geometry argument, which can be given as a weak reference
+    QoreCheckedValueHolder holder(xsink);
+    QoreObject* geomObj = holder.resolve<QoreObject>(args->retrieveEntry(0), "GEOS-ERROR", "the geometry");
+    if (geomObj) {
+        t->insert(geomObj, *geometry, item);
+    }
 }
 
 //! Queries the tree for items whose envelope intersects the given geometry's envelope
