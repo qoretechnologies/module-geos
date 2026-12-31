@@ -42,11 +42,15 @@ public:
         }
     }
 
-    DLLLOCAL GEOSWKBReader* getReader() const {
-        return reader;
+    // calls f with the GEOS reader while no other thread uses it
+    template <typename F>
+    DLLLOCAL auto locked(F f) {
+        AutoLocker al(lock);
+        return f(reader);
     }
 
 private:
+    QoreThreadLock lock;
     GEOSWKBReader* reader;
 };
 

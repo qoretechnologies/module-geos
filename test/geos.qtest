@@ -35,6 +35,8 @@ public class GeosTest inherits QUnit::Test {
         addTestCase("prepared geometry", \preparedGeometryTests());
         addTestCase("STRtree", \strtreeTests());
         addTestCase("STRtree nearest item", \strtreeNearestTests());
+        addTestCase("STRtree insert and index", \strtreeInsertTests());
+        addTestCase("objects used by several threads", \threadTests());
         addTestCase("standalone functions", \standaloneFunctionTests());
         addTestCase("geometry collections", \geometryCollectionTests());
         addTestCase("SRID", \sridTests());
@@ -550,17 +552,211 @@ public class GeosTest inherits QUnit::Test {
             GEOSGeometry curve = parse_wkt("CIRCULARSTRING (0 0, 1 1, 2 0)");
             GEOSSTRtree tree3(10);
             tree3.insert(curve, "curve");
+            string error;
             bool has_distance = True;
             try {
                 pt.distance(curve);
             } catch (hash<ExceptionInfo> ex) {
                 assertEq("GEOS-ERROR", ex.err);
+                # the error text of GEOS after the name of the operation
+                error = ex.desc.substr(ex.desc.find(": ") + 2);
                 has_distance = False;
             }
             if (has_distance) {
                 assertEq("curve", tree3.nearestItem(pt), "item with a curve");
             } else {
-                assertThrows("GEOS-ERROR", "nearestItem", sub () { tree3.nearestItem(pt); });
+                try {
+                    tree3.nearestItem(pt);
+                    fail("no exception");
+                } catch (hash<ExceptionInfo> ex) {
+                    assertEq("GEOS-ERROR", ex.err);
+                    assertEq("nearestItem: " + error, ex.desc, "the reason is the error of the distance");
+                }
+            }
+        }
+    }
+
+    strtreeInsertTests() {
+        GEOSGeometry pt1 = parse_wkt("POINT (1 1)");
+        GEOSGeometry pt2 = parse_wkt("POINT (2 2)");
+        GEOSGeometry pt3 = parse_wkt("POINT (3 3)");
+        GEOSGeometry box = parse_wkt("POLYGON ((0 0, 5 0, 5 5, 0 5, 0 0))");
+
+        # entries added after query()
+        GEOSSTRtree tree(10);
+        tree.insert(pt1, "item1");
+        assertEq(("item1",), tree.query(box));
+        tree.insert(pt2, "item2");
+        assertEq(2, tree.size(), "size() before the next search");
+        assertEq(("item1", "item2"), sort(tree.query(box)), "query() finds the old and the new entry");
+        tree.insert(pt3, "item3");
+        assertEq(3, tree.size());
+        assertEq("item3", tree.nearestItem(pt3), "nearestItem() finds the new entry");
+        assertEq("item1", tree.nearestItem(pt1), "nearestItem() finds the old entry");
+
+        # entries added after nearestItem()
+        GEOSSTRtree tree1(10);
+        tree1.insert(pt1, "item1");
+        assertEq("item1", tree1.nearestItem(pt3));
+        tree1.insert(pt3, "item3");
+        assertEq("item3", tree1.nearestItem(pt3));
+        assertEq("item1", tree1.nearestItem(pt1));
+        assertEq(("item1", "item3"), sort(tree1.query(box)));
+
+        # entries added after build()
+        if (m_geos312) {
+            GEOSSTRtree tree2(10);
+            tree2.insert(pt1, "item1");
+            tree2.build();
+            tree2.insert(pt2, "item2");
+            assertEq(("item1", "item2"), sort(tree2.query(box)), "query() after build() and insert()");
+            tree2.insert(pt3, "item3");
+            tree2.build();
+            assertEq(("item1", "item2", "item3"), sort(tree2.query(box)), "query() after a second build()");
+        }
+
+        # iterate() returns all entries, also those added after a search
+        GEOSSTRtree tree3(10);
+        tree3.insert(pt1, "item1");
+        assertEq(("item1",), tree3.iterate());
+        tree3.insert(pt2, "item2");
+        assertEq(("item1", "item2"), sort(tree3.query(box)));
+        tree3.insert(pt3, "item3");
+        assertEq(("item1", "item2", "item3"), sort(tree3.iterate()));
+        assertEq(("item1", "item2", "item3"), sort(tree3.query(box)));
+
+        # searches without an entry to index
+        GEOSSTRtree tree4(10);
+        assertEq((), tree4.query(box), "query() in an empty tree");
+        assertEq(NOTHING, tree4.nearestItem(pt1), "nearestItem() in an empty tree");
+        tree4.insert(parse_wkt("POINT EMPTY"), "empty");
+        assertEq((), tree4.query(box), "query() in a tree with only an empty geometry");
+        tree4.insert(pt1, "item1");
+        assertEq(2, tree4.size());
+        assertEq(("item1",), tree4.query(box), "entry added after the searches");
+        tree4.insert(parse_wkt("POINT EMPTY"), "empty2");
+        assertEq(3, tree4.size());
+        assertEq(("item1",), tree4.query(box), "empty geometry added after a search");
+
+        # more entries than the node capacity, with a search after each part, and more than 1000 results
+        GEOSSTRtree tree5(4);
+        for (int i = 0; i < 1500; ++i) {
+            tree5.insert(pt1, i);
+            if (i % 250 == 0) {
+                assertEq(i + 1, tree5.query(box).size(), sprintf("%d entries", i + 1));
+            }
+        }
+        assertEq(range(0, 1500), sort(tree5.query(box)), "query() with 1500 results");
+        assertEq(range(0, 1500), sort(tree5.iterate()), "iterate() with 1500 results");
+    }
+
+    threadTests() {
+        int threads = 4;
+        int items = 100;
+        string box_wkt = "POLYGON ((-1 -1, 200 -1, 200 5, -1 5, -1 -1))";
+        GEOSGeometry box = parse_wkt(box_wkt);
+
+        # items inserted by several threads, then the first searches of several threads
+        GEOSSTRtree tree(4);
+        runThreads(threads, \threadInsert(), (tree, items));
+        assertEq(threads * items, tree.size(), "items of all threads");
+        runThreads(threads, \threadSearch(), (tree, box_wkt, items));
+        assertEq(threads * items, tree.query(box).size());
+
+        # items inserted and searched by several threads at the same time
+        GEOSSTRtree tree1(4);
+        runThreads(threads, \threadInsertSearch(), (tree1, 25));
+        assertEq(threads * 25, tree1.query(box).size(), "items inserted between searches");
+
+        # a prepared geometry
+        GEOSPreparedGeometry prepared = parse_wkt("POLYGON ((0 0, 100 0, 100 100, 95 5, 0 0))").prepare();
+        runThreads(threads, \threadPrepared(), (prepared, items));
+
+        # a reader and writers
+        runThreads(threads, \threadReadWrite(), (new GEOSWKBReader(), new GEOSWKBWriter(), new GEOSWKTWriter(), items));
+    }
+
+    # calls the code in several threads that start together; the arguments are the number of the thread and args
+    private runThreads(int threads, code thread_code, list<auto> args) {
+        Counter start(1);
+        Counter done();
+        Queue errors();
+        {
+            on_exit start.dec();
+            for (int i = 0; i < threads; ++i) {
+                done.inc();
+                on_error done.dec();
+                background threadMain(start, done, errors, thread_code, (i,) + args);
+            }
+        }
+        done.waitForZero();
+        assertEq(0, errors.size(), "threads without errors");
+        while (!errors.empty()) {
+            fail(errors.get());
+        }
+    }
+
+    private threadMain(Counter start, Counter done, Queue errors, code thread_code, list<auto> args) {
+        on_exit done.dec();
+        try {
+            start.waitForZero();
+            call_function_args(thread_code, args);
+        } catch (hash<ExceptionInfo> ex) {
+            errors.push(sprintf("%s: %s", ex.err, ex.desc));
+        }
+    }
+
+    private threadInsert(int thread, GEOSSTRtree tree, int items) {
+        for (int i = 0; i < items; ++i) {
+            tree.insert(parse_wkt(sprintf("POINT (%d %d)", i, thread)), thread * items + i);
+        }
+    }
+
+    private threadInsertSearch(int thread, GEOSSTRtree tree, int items) {
+        for (int i = 0; i < items; ++i) {
+            string wkt = sprintf("POINT (%d %d)", i, thread);
+            tree.insert(parse_wkt(wkt), thread * items + i);
+            int item = tree.nearestItem(parse_wkt(wkt));
+            if (item != thread * items + i) {
+                throw "TEST-ERROR", sprintf("thread %d: item %d instead of %d", thread, item, thread * items + i);
+            }
+        }
+    }
+
+    private threadSearch(int thread, GEOSSTRtree tree, string box_wkt, int items) {
+        # each thread has geometries of its own
+        GEOSGeometry box = parse_wkt(box_wkt);
+        for (int i = 0; i < items; ++i) {
+            int item = tree.nearestItem(parse_wkt(sprintf("POINT (%d %d)", i, thread)));
+            if (item != thread * items + i) {
+                throw "TEST-ERROR", sprintf("thread %d: item %d instead of %d", thread, item, thread * items + i);
+            }
+            if (i % 20 == 0) {
+                int size = tree.query(box).size();
+                if (size != tree.size()) {
+                    throw "TEST-ERROR", sprintf("thread %d: %d items of %d", thread, size, tree.size());
+                }
+            }
+        }
+    }
+
+    private threadPrepared(int thread, GEOSPreparedGeometry prepared, int items) {
+        for (int i = 1; i < items - 1; ++i) {
+            GEOSGeometry pt = parse_wkt(sprintf("POINT (%d %f)", i, i * 0.04));
+            if (!prepared.intersects(pt)) {
+                throw "TEST-ERROR", sprintf("thread %d: point %d does not intersect the prepared geometry", thread, i);
+            }
+        }
+    }
+
+    private threadReadWrite(int thread, GEOSWKBReader reader, GEOSWKBWriter wkb_writer, GEOSWKTWriter wkt_writer,
+            int items) {
+        wkt_writer.setTrim(True);
+        for (int i = 0; i < items; ++i) {
+            string wkt = sprintf("LINESTRING (%d %d, %d %d, 0 0)", i, thread, thread, i);
+            string result = wkt_writer.write(reader.read(wkb_writer.write(parse_wkt(wkt))));
+            if (result != wkt) {
+                throw "TEST-ERROR", sprintf("thread %d: %y instead of %y", thread, result, wkt);
             }
         }
     }

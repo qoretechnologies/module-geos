@@ -47,11 +47,15 @@ public:
         }
     }
 
-    DLLLOCAL const GEOSPreparedGeometry* getPreparedGeometry() const {
-        return prep;
+    // calls f with the prepared geometry while no other thread uses it: GEOS builds indexes in it when they are needed
+    template <typename F>
+    DLLLOCAL auto locked(F f) {
+        AutoLocker al(lock);
+        return f(prep);
     }
 
 private:
+    QoreThreadLock lock;
     const GEOSPreparedGeometry* prep;
     QoreObject* sourceObj;
 };

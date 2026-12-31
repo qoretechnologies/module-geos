@@ -56,7 +56,9 @@ GEOSWKTWriter::constructor() {
 string GEOSWKTWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char* wkt = GEOSWKTWriter_write_r(ctx, w->getWriter(), geometry->getGeometry());
+    char* wkt = w->locked([&] (GEOSWKTWriter* writer) {
+        return GEOSWKTWriter_write_r(ctx, writer, geometry->getGeometry());
+    });
     if (!wkt) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "WKTWriter::write")) {
             xsink->raiseException("GEOS-ERROR", "error writing WKT");
@@ -72,19 +74,25 @@ string GEOSWKTWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAME
 /** @param enabled \c True to trim trailing zeros
 */
 nothing GEOSWKTWriter::setTrim(bool enabled) [flags=NAMED_ARGS] {
-    GEOSWKTWriter_setTrim_r(geos_get_context(), w->getWriter(), enabled ? 1 : 0);
+    w->locked([&] (GEOSWKTWriter* writer) {
+        GEOSWKTWriter_setTrim_r(geos_get_context(), writer, enabled ? 1 : 0);
+    });
 }
 
 //! Sets the rounding precision for coordinates
 /** @param precision the number of decimal places
 */
 nothing GEOSWKTWriter::setRoundingPrecision(int precision) [flags=NAMED_ARGS] {
-    GEOSWKTWriter_setRoundingPrecision_r(geos_get_context(), w->getWriter(), precision);
+    w->locked([&] (GEOSWKTWriter* writer) {
+        GEOSWKTWriter_setRoundingPrecision_r(geos_get_context(), writer, precision);
+    });
 }
 
 //! Sets the output dimension (2 or 3)
 /** @param dimension the output dimension
 */
 nothing GEOSWKTWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
-    GEOSWKTWriter_setOutputDimension_r(geos_get_context(), w->getWriter(), dimension);
+    w->locked([&] (GEOSWKTWriter* writer) {
+        GEOSWKTWriter_setOutputDimension_r(geos_get_context(), writer, dimension);
+    });
 }

@@ -31,6 +31,7 @@
 #include "geos-module.h"
 #include "QC_GEOSGeometry.h"
 
+#include <memory>
 #include <vector>
 
 struct TreeEntry {
@@ -51,26 +52,44 @@ struct TreeEntry {
     }
 };
 
-// Query callback context
-struct QueryCallbackContext {
-    ReferenceHolder<QoreListNode>* result;
+// Items of a tree, each with a reference of its own; the references that are left are released by the destructor
+class TreeItems {
+public:
+    DLLLOCAL TreeItems(ExceptionSink* xsink) : xsink(xsink) {
+    }
+
+    DLLLOCAL ~TreeItems() {
+        for (auto& i : items) {
+            i.discard(xsink);
+        }
+    }
+
+    DLLLOCAL void add(QoreValue item) {
+        items.push_back(item);
+        item.refSelf();
+    }
+
+    // returns the items as a list; desc is the operation in a cancellation exception
+    DLLLOCAL QoreListNode* getList(const char* desc);
+
+private:
     ExceptionSink* xsink;
-    int count;
+    std::vector<QoreValue> items;
 };
 
-// Nearest query callback context
-struct NearestCallbackContext {
-    const GEOSGeometry* geom;   // the search geometry
-    bool failed = false;        // set if a distance cannot be calculated
-};
-
+// All access to the tree and to its entries is made with the lock held, as GEOS builds the index in the first search.
+// No Qore code runs, no value is released and no exception is raised while the lock is held.
+//
+// GEOS takes no more items when it has built the index.  An entry that is added later is only kept in the list of
+// entries; the next search makes a new tree from all entries, which replaces the old one when it is complete.
 class QoreGEOSSTRtree : public AbstractPrivateData {
 public:
-    DLLLOCAL QoreGEOSSTRtree(int nodeCapacity = 10) {
+    DLLLOCAL QoreGEOSSTRtree(int nodeCapacity = 10) : nodeCapacity(nodeCapacity) {
         GEOSContextHandle_t ctx = geos_get_context();
         tree = GEOSSTRtree_create_r(ctx, nodeCapacity);
     }
 
+    // called when the last reference is released: no other thread can use the tree
     DLLLOCAL virtual ~QoreGEOSSTRtree() {
         if (tree) {
             GEOSSTRtree_destroy_r(geos_get_context(), tree);
@@ -81,27 +100,63 @@ public:
         }
     }
 
-    DLLLOCAL GEOSSTRtree* getTree() const {
-        return tree;
-    }
+    // Adds an entry and takes it over from the holder; returns false without any change in case of an error
+    DLLLOCAL bool insert(std::unique_ptr<TreeEntry>& entry);
 
-    DLLLOCAL void insert(QoreObject* geomObj, QoreGEOSGeometry* geom, QoreValue item) {
-        TreeEntry* entry = new TreeEntry(geomObj, geom, item);
-        entries.push_back(entry);
-        GEOSSTRtree_insert_r(geos_get_context(), tree, geom->getGeometry(), entry);
-    }
+    // Adds the items whose envelopes intersect that of the geometry; returns false in case of an error
+    DLLLOCAL bool query(const GEOSGeometry* geom, TreeItems& items);
+
+    // Adds all items; returns false in case of an error
+    DLLLOCAL bool iterate(TreeItems& items);
+
+    // Returns the item of the nearest entry with a reference for the caller, or no value if there is no such entry or
+    // in case of an error; failed is set in the latter case
+    DLLLOCAL QoreValue nearest(const GEOSGeometry* geom, bool& failed);
+
+#if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 12)
+    // Builds the index; returns false in case of an error
+    DLLLOCAL bool build();
+#endif
 
     DLLLOCAL size_t size() const {
+        AutoLocker al(lock);
         return entries.size();
     }
 
-    DLLLOCAL std::vector<TreeEntry*>& getEntries() {
-        return entries;
+private:
+    mutable QoreThreadLock lock;
+    GEOSSTRtree* tree = nullptr;
+    int nodeCapacity;
+    std::vector<TreeEntry*> entries;
+    // set if GEOS has an item to index; it ignores items with empty geometries
+    bool hasItems = false;
+    // set if the index has been built, which GEOS does in the first search in a tree with items
+    bool indexBuilt = false;
+    // set if the next search must make a new tree: entries have been added since the index was built, or GEOS reported
+    // an error in a search, which can have left an incomplete index
+    bool outdated = false;
+
+    // The following methods are called with the lock held
+
+    // Makes a new tree if the tree is outdated; returns false without any change in case of an error
+    DLLLOCAL bool update();
+
+    // Must be called before a call that builds the index; returns false in case of an error
+    DLLLOCAL bool prepareSearch() {
+        if (!update()) {
+            return false;
+        }
+        indexBuilt = hasItems;
+        return true;
     }
 
-private:
-    GEOSSTRtree* tree = nullptr;
-    std::vector<TreeEntry*> entries;
+    // Must be called after a call that builds the index; returns ok
+    DLLLOCAL bool endSearch(bool ok) {
+        if (!ok) {
+            outdated = hasItems;
+        }
+        return ok;
+    }
 };
 
 #endif
