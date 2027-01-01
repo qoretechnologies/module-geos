@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21...3.31)
 project(qore-geos-module)
 
 set(VERSION_MAJOR 1)
-set(VERSION_MINOR 0)
+set(VERSION_MINOR 1)
 set(VERSION_PATCH 0)
 
 # where to look first for cmake modules, before ${CMAKE_ROOT}/Modules/ is checked
@@ -16,7 +16,7 @@ if(DEFINED ENV{QORE_MODULE_DIR} AND NOT "$ENV{QORE_MODULE_DIR}" STREQUAL "")
     string(APPEND QORE_MODULE_DIR_FOR_DOCS ":$ENV{QORE_MODULE_DIR}")
 endif()
 
-find_package(Qore 0.9 REQUIRED)
+find_package(Qore 3.0 REQUIRED)
 find_package(GEOS REQUIRED)
 
 include_directories(${CMAKE_SOURCE_DIR}/src)

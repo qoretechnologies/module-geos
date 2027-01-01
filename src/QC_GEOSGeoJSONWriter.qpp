@@ -45,7 +45,8 @@ qclass GEOSGeoJSONWriter [arg=QoreGEOSGeoJSONWriter* w; ns=Qore::GEOS];
 /**
 */
 GEOSGeoJSONWriter::constructor() {
-    self->setPrivate(CID_GEOSGEOJSONWRITER, new QoreGEOSGeoJSONWriter());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSGEOJSONWRITER, new QoreGEOSGeoJSONWriter(), "GEOSGeoJSONWriter", xsink);
 }
 
 //! Writes a geometry to a GeoJSON string
@@ -56,9 +57,14 @@ GEOSGeoJSONWriter::constructor() {
     @throw GEOS-ERROR error writing GeoJSON
 */
 string GEOSGeoJSONWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry, int indent = -1) [flags=NAMED_ARGS] {
+    if (!geos_check_int(indent, "indent", xsink)) {
+        return QoreValue();
+    }
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char* json = GEOSGeoJSONWriter_writeGeometry_r(ctx, w->getWriter(), geometry->getGeometry(), indent);
+    char* json = w->locked([&] (GEOSGeoJSONWriter* writer) {
+        return GEOSGeoJSONWriter_writeGeometry_r(ctx, writer, geometry->getGeometry(), indent);
+    });
     if (!json) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "GeoJSONWriter::write")) {
             xsink->raiseException("GEOS-ERROR", "error writing GeoJSON");
@@ -72,10 +78,17 @@ string GEOSGeoJSONWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry, int ind
 
 //! Sets the output dimension (2 or 3)
 /** @param dimension the output dimension (2 for 2D, 3 for 3D)
+
+    @throw GEOS-ERROR \a dimension is out of the range of a 32-bit integer; GEOS is older than 3.14
 */
 nothing GEOSGeoJSONWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 14)
-    GEOSGeoJSONWriter_setOutputDimension_r(geos_get_context(), w->getWriter(), dimension);
+    if (!geos_check_int(dimension, "dimension", xsink)) {
+        return QoreValue();
+    }
+    w->locked([&] (GEOSGeoJSONWriter* writer) {
+        GEOSGeoJSONWriter_setOutputDimension_r(geos_get_context(), writer, dimension);
+    });
 #else
     xsink->raiseException("GEOS-ERROR", "setOutputDimension() requires GEOS >= 3.14 (installed: " GEOS_VERSION ")");
 #endif
@@ -86,7 +99,9 @@ nothing GEOSGeoJSONWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] 
 */
 int GEOSGeoJSONWriter::getOutputDimension() [flags=RET_VALUE_ONLY] {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 14)
-    return GEOSGeoJSONWriter_getOutputDimension_r(geos_get_context(), w->getWriter());
+    return w->locked([&] (GEOSGeoJSONWriter* writer) {
+        return GEOSGeoJSONWriter_getOutputDimension_r(geos_get_context(), writer);
+    });
 #else
     xsink->raiseException("GEOS-ERROR", "getOutputDimension() requires GEOS >= 3.14 (installed: " GEOS_VERSION ")");
     return QoreValue();

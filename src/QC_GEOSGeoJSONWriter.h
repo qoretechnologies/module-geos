@@ -42,11 +42,20 @@ public:
         }
     }
 
-    DLLLOCAL GEOSGeoJSONWriter* getWriter() const {
+    // false if GEOS did not create the object
+    DLLLOCAL bool isValid() const {
         return writer;
     }
 
+    // calls f with the GEOS writer while no other thread uses it
+    template <typename F>
+    DLLLOCAL auto locked(F f) {
+        AutoLocker al(lock);
+        return f(writer);
+    }
+
 private:
+    QoreThreadLock lock;
     GEOSGeoJSONWriter* writer;
 };
 

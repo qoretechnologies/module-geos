@@ -30,30 +30,150 @@
 
 #include <qore/qore_thread.h>
 
-// Query callback for STRtree
-static void strtree_query_callback(void* item, void* userdata) {
-    QueryCallbackContext* ctx = static_cast<QueryCallbackContext*>(userdata);
-    if (*ctx->xsink) {
-        return;
-    }
-    // check for cancellation every 1000 items
-    if (++ctx->count % 1000 == 0) {
-        if (qore_check_cancel(ctx->xsink, "STRtree query")) {
-            return;
-        }
-    }
-    TreeEntry* entry = static_cast<TreeEntry*>(item);
-    entry->item.refSelf();
-    ctx->result->operator->()->push(entry->item, ctx->xsink);
+// The search geometry of a nearest item query; its address is the search item
+struct NearestSearch {
+    const GEOSGeometry* geom;
+    bool failed = false;        // set if a distance cannot be calculated
+    std::string error;          // the first error, as GEOS reports another one when the search ends
+};
+
+// Adds an item to the result
+static void strtree_item_callback(void* item, void* userdata) {
+    static_cast<TreeItems*>(userdata)->add(static_cast<const TreeEntry*>(item)->item);
 }
 
-// Nearest item callback for STRtree
-static int strtree_nearest_callback(const void* item, const void* queryItem, double* distance, void* userdata) {
-    // This callback computes distance between items for nearest-neighbor search.
-    // GEOS uses the geometry envelopes for the index, so we just return 1 to
-    // indicate we accept the item and let GEOS use its internal distance logic.
+// Nearest item callback for STRtree: sets the distance between the two items; returns 0 if it cannot be calculated
+static int strtree_nearest_callback(const void* item1, const void* item2, double* distance, void* userdata) {
+    NearestSearch* search = static_cast<NearestSearch*>(userdata);
+    // the search item is the search itself; every other item is an entry of the tree
+    auto get_geom = [search] (const void* item) -> const GEOSGeometry* {
+        return item == search ? search->geom : static_cast<const TreeEntry*>(item)->geom->getGeometry();
+    };
+    if (!GEOSDistance_r(geos_get_context(), get_geom(item1), get_geom(item2), distance)) {
+        if (!search->failed) {
+            search->failed = true;
+            search->error = geos_error_msg;
+        }
+        return 0;
+    }
     return 1;
 }
+
+QoreListNode* TreeItems::getList(const char* desc) {
+    ReferenceHolder<QoreListNode> l(new QoreListNode(autoTypeInfo), xsink);
+    size_t count = 0;
+    for (auto& i : items) {
+        // check for cancellation every 1000 items
+        if (++count % 1000 == 0 && qore_check_cancel(xsink, desc)) {
+            return nullptr;
+        }
+        QoreValue item = i;
+        i = QoreValue();
+        l->push(item, xsink);
+        if (*xsink) {
+            return nullptr;
+        }
+    }
+    return l.release();
+}
+
+bool QoreGEOSSTRtree::insert(std::unique_ptr<TreeEntry>& entry) {
+    GEOSContextHandle_t ctx = geos_get_context();
+    const GEOSGeometry* geom = entry->geom->getGeometry();
+    bool empty = GEOSisEmpty_r(ctx, geom) == 1;
+    geos_error_msg.clear();
+
+    AutoLocker al(lock);
+    entries.push_back(entry.get());
+    if (!indexBuilt) {
+        GEOSSTRtree_insert_r(ctx, tree, geom, entry.get());
+        if (!geos_error_msg.empty()) {
+            entries.pop_back();
+            return false;
+        }
+    } else if (!empty) {
+        outdated = true;
+    }
+    entry.release();
+    if (!empty) {
+        hasItems = true;
+    }
+    return true;
+}
+
+bool QoreGEOSSTRtree::update() {
+    if (!outdated) {
+        return true;
+    }
+    GEOSContextHandle_t ctx = geos_get_context();
+    GEOSSTRtree* new_tree = GEOSSTRtree_create_r(ctx, nodeCapacity);
+    if (!new_tree) {
+        return false;
+    }
+    for (auto& entry : entries) {
+        GEOSSTRtree_insert_r(ctx, new_tree, entry->geom->getGeometry(), entry);
+        if (!geos_error_msg.empty()) {
+            GEOSSTRtree_destroy_r(ctx, new_tree);
+            return false;
+        }
+    }
+    std::swap(tree, new_tree);
+    indexBuilt = false;
+    outdated = false;
+    GEOSSTRtree_destroy_r(ctx, new_tree);
+    return true;
+}
+
+bool QoreGEOSSTRtree::query(const GEOSGeometry* geom, TreeItems& items) {
+    AutoLocker al(lock);
+    if (!prepareSearch()) {
+        return false;
+    }
+    GEOSSTRtree_query_r(geos_get_context(), tree, geom, strtree_item_callback, &items);
+    return endSearch(geos_error_msg.empty());
+}
+
+bool QoreGEOSSTRtree::iterate(TreeItems& items) {
+    AutoLocker al(lock);
+    // GEOS does not build the index for this call
+    if (!update()) {
+        return false;
+    }
+    GEOSSTRtree_iterate_r(geos_get_context(), tree, strtree_item_callback, &items);
+    return geos_error_msg.empty();
+}
+
+QoreValue QoreGEOSSTRtree::nearest(const GEOSGeometry* geom, bool& failed) {
+    NearestSearch search{geom};
+
+    AutoLocker al(lock);
+    if (!prepareSearch()) {
+        failed = true;
+        return QoreValue();
+    }
+    const TreeEntry* entry = static_cast<const TreeEntry*>(GEOSSTRtree_nearest_generic_r(geos_get_context(), tree,
+        &search, geom, strtree_nearest_callback, &search));
+    if (entry) {
+        return entry->item.refSelf();
+    }
+    if (search.failed) {
+        // the index is complete, as distances have been calculated
+        failed = true;
+        if (!search.error.empty()) {
+            geos_error_msg = search.error;
+        }
+    } else if (!endSearch(geos_error_msg.empty())) {
+        failed = true;
+    }
+    return QoreValue();
+}
+
+#if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 12)
+bool QoreGEOSSTRtree::build() {
+    AutoLocker al(lock);
+    return prepareSearch() && endSearch(GEOSSTRtree_build_r(geos_get_context(), tree));
+}
+#endif
 
 //! STR-packed R-tree spatial index for fast envelope intersection queries
 /** The GEOSSTRtree provides a spatial index that uses the Sort-Tile-Recursive
@@ -61,6 +181,13 @@ static int strtree_nearest_callback(const void* item, const void* queryItem, dou
 
     Each item inserted into the tree is associated with a geometry (used for
     indexing by envelope) and an arbitrary user data value.
+
+    The index is built by the first call to query(), nearestItem() or build(). Entries can be added after a search;
+    the next search then builds a new index of all entries. For this reason it is best to insert all entries before the
+    first search where possible: when calls to insert() and searches alternate, each search builds a new index.
+
+    A tree can be used by several threads at the same time, under the condition for its geometries that is given on the
+    @ref index "main page"; each call has the tree for itself while GEOS uses it.
 
     @par Example:
     @code{.py}
@@ -77,15 +204,24 @@ list<auto> results = tree.query(query_env);
 qclass GEOSSTRtree [arg=QoreGEOSSTRtree* t; ns=Qore::GEOS];
 
 //! Creates a new STRtree spatial index
-/** @param node_capacity the maximum number of child nodes per internal node (default 10)
+/** @param node_capacity the maximum number of child nodes per internal node (default 10); must be at least 2 and at
+           most 2147483647
 
     @par Example:
     @code{.py}
 GEOSSTRtree tree(10);
     @endcode
+
+    @throw GEOS-ERROR \a node_capacity is less than 2 or greater than 2147483647; GEOS error creating the tree
 */
 GEOSSTRtree::constructor(int node_capacity = 10) [flags=NAMED_ARGS] {
-    self->setPrivate(CID_GEOSSTRTREE, new QoreGEOSSTRtree(node_capacity));
+    if (node_capacity < 2 || node_capacity > INT_MAX) {
+        xsink->raiseException("GEOS-ERROR", "GEOSSTRtree: the node capacity must be at least 2 and at most %d; "
+            "value: " QLLD, INT_MAX, node_capacity);
+        return;
+    }
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSSTRTREE, new QoreGEOSSTRtree(node_capacity), "GEOSSTRtree", xsink);
 }
 
 //! Inserts a geometry and associated user data into the tree
@@ -96,12 +232,23 @@ GEOSSTRtree::constructor(int node_capacity = 10) [flags=NAMED_ARGS] {
     @code{.py}
 tree.insert(geom, {"name": "feature1", "value": 42});
     @endcode
+
+    Entries can be added after a search; the next search then builds a new index of all entries.
+
+    @throw GEOS-ERROR error inserting the item; the tree is unchanged
 */
 nothing GEOSSTRtree::insert(GEOSGeometry[QoreGEOSGeometry] geometry, auto item) [flags=NAMED_ARGS] {
-
-    // get the QoreObject for the geometry argument
-    QoreObject* geomObj = args->retrieveEntry(0).get<QoreObject>();
-    t->insert(geomObj, *geometry, item);
+    // get the QoreObject for the geometry argument, which can be given as a weak reference
+    QoreCheckedValueHolder holder(xsink);
+    QoreObject* geomObj = holder.resolve<QoreObject>(args->retrieveEntry(0), "GEOS-ERROR", "the geometry");
+    if (!geomObj) {
+        return QoreValue();
+    }
+    // the holder releases an entry that is not inserted, after the call
+    std::unique_ptr<TreeEntry> entry(new TreeEntry(geomObj, *geometry, item));
+    if (!t->insert(entry)) {
+        check_geos_error(xsink, "GEOS-ERROR", "insert");
+    }
 }
 
 //! Queries the tree for items whose envelope intersects the given geometry's envelope
@@ -114,47 +261,49 @@ nothing GEOSSTRtree::insert(GEOSGeometry[QoreGEOSGeometry] geometry, auto item) 
     @throw PROGRAM-INTERRUPTED if program interrupt is requested during query
 */
 list<auto> GEOSSTRtree::query(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAMED_ARGS] {
-
-    GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-
-    ReferenceHolder<QoreListNode> result(new QoreListNode(autoTypeInfo), xsink);
-    QueryCallbackContext cbctx;
-    cbctx.result = &result;
-    cbctx.xsink = xsink;
-    cbctx.count = 0;
-
-    GEOSSTRtree_query_r(ctx, t->getTree(), geometry->getGeometry(), strtree_query_callback, &cbctx);
-    if (*xsink) {
+    TreeItems items(xsink);
+    if (!t->query(geometry->getGeometry(), items)) {
+        if (!check_geos_error(xsink, "GEOS-ERROR", "query")) {
+            xsink->raiseException("GEOS-ERROR", "query: error building the index");
+        }
         return QoreValue();
     }
-    return result.release();
+    return items.getList("STRtree query");
 }
 
 //! Returns the nearest item to the given geometry
-/** @param geometry the query geometry
-    @return the user data of the nearest item, or \c nothing if the tree is empty
+/** The nearest item is the one whose geometry has the smallest distance to the query geometry, as returned by
+    GEOSGeometry::distance().  If several items have this distance, one of them is returned.
 
-    @throw GEOS-ERROR error in nearest query
+    @param geometry the query geometry
+    @return the user data of the nearest item, or \c nothing if the tree is empty or \a geometry is an empty geometry;
+    an item with an empty geometry is never returned, and a tree that has only such items gives \c nothing
+
+    @throw GEOS-ERROR error in nearest query, for example if the distance to an item cannot be calculated
 */
 auto GEOSSTRtree::nearestItem(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAMED_ARGS] {
-
-    if (t->size() == 0) {
-        return QoreValue();
-    }
-    GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-
-    // use the first entry as the initial item for the search
-    const TreeEntry* nearest = static_cast<const TreeEntry*>(
-        GEOSSTRtree_nearest_generic_r(ctx, t->getTree(), geometry->getGeometry(),
-            geometry->getGeometry(), strtree_nearest_callback, nullptr));
-    if (!nearest) {
-        check_geos_error(xsink, "GEOS-ERROR", "nearestItem");
-        return QoreValue();
+    bool failed = false;
+    QoreValue rv;
+    // an empty geometry has no distance to other geometries
+    switch (GEOSisEmpty_r(geos_get_context(), geometry->getGeometry())) {
+        case 0:
+            rv = t->nearest(geometry->getGeometry(), failed);
+            break;
+        case 1:
+            return QoreValue();
+        default:
+            failed = true;
+            break;
     }
-    nearest->item.refSelf();
-    return nearest->item;
+    if (!rv) {
+        // GEOS does not index empty geometries: without an error, the tree has no other items
+        if (!check_geos_error(xsink, "GEOS-ERROR", "nearestItem") && failed) {
+            xsink->raiseException("GEOS-ERROR", "nearestItem: error in the search for the nearest item");
+        }
+    }
+    return rv;
 }
 
 //! Returns the number of items in the tree
@@ -167,7 +316,8 @@ int GEOSSTRtree::size() [flags=RET_VALUE_ONLY] {
 //! Forces the tree to be built immediately
 /** Normally the tree is built lazily on the first query. This method forces
     the tree to be built immediately, which can be useful to front-load the
-    cost of building the index.
+    cost of building the index. If entries have been added since the index was
+    built, a new index of all entries is built.
 
     @par Example:
     @code{.py}
@@ -183,10 +333,8 @@ tree.build();
 */
 nothing GEOSSTRtree::build() {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 12)
-    GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    int rv = GEOSSTRtree_build_r(ctx, t->getTree());
-    if (rv == 0) {
+    if (!t->build()) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "build")) {
             xsink->raiseException("GEOS-ERROR", "error building STRtree");
         }
@@ -217,19 +365,13 @@ list<auto> items = tree.iterate();
     @since geos 1.3
 */
 list<auto> GEOSSTRtree::iterate() {
-
-    GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-
-    ReferenceHolder<QoreListNode> result(new QoreListNode(autoTypeInfo), xsink);
-    QueryCallbackContext cbctx;
-    cbctx.result = &result;
-    cbctx.xsink = xsink;
-    cbctx.count = 0;
-
-    GEOSSTRtree_iterate_r(ctx, t->getTree(), strtree_query_callback, &cbctx);
-    if (*xsink) {
+    TreeItems items(xsink);
+    if (!t->iterate(items)) {
+        if (!check_geos_error(xsink, "GEOS-ERROR", "iterate")) {
+            xsink->raiseException("GEOS-ERROR", "iterate: error reading the entries");
+        }
         return QoreValue();
     }
-    return result.release();
+    return items.getList("STRtree iterate");
 }

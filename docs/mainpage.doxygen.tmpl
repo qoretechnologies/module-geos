@@ -15,8 +15,16 @@
     The module is tagged as such in the module's header (meaning it can be loaded unconditionally regardless of how
     the %Qore library was initialized).
 
-    Like all Qore components, the geos module is thread-safe. Each thread lazily initializes its own GEOS context
-    handle using the reentrant GEOS C API (\c _r variants).
+    Each thread lazily initializes its own GEOS context handle using the reentrant GEOS C API (\c _r variants).
+
+    Several threads can share a @ref Qore::GEOS::GEOSSTRtree "GEOSSTRtree", a
+    @ref Qore::GEOS::GEOSPreparedGeometry "GEOSPreparedGeometry", and a reader or writer object, as long as the geometries
+    in the tree are not used in any other way at the same time; the GEOS calls on the same object run one after the
+    other. For everything else, such as a @ref Qore::GEOS::GEOSGeometry "GEOSGeometry", use an
+    object in one thread at a time.
+
+    Integer arguments that are given to GEOS must be in the range of a 32-bit integer; another value raises a
+    \c GEOS-ERROR exception.
 
     The underlying geometry functionality is provided by <a href="https://libgeos.org">GEOS (libgeos)</a>.
 

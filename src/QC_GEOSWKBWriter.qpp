@@ -43,7 +43,8 @@ qclass GEOSWKBWriter [arg=QoreGEOSWKBWriter* w; ns=Qore::GEOS];
 /**
 */
 GEOSWKBWriter::constructor() {
-    self->setPrivate(CID_GEOSWKBWRITER, new QoreGEOSWKBWriter());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSWKBWRITER, new QoreGEOSWKBWriter(), "GEOSWKBWriter", xsink);
 }
 
 //! Writes a geometry to WKB binary data
@@ -56,7 +57,9 @@ binary GEOSWKBWriter::write(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=NAME
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     size_t size;
-    unsigned char* wkb = GEOSWKBWriter_write_r(ctx, w->getWriter(), geometry->getGeometry(), &size);
+    unsigned char* wkb = w->locked([&] (GEOSWKBWriter* writer) {
+        return GEOSWKBWriter_write_r(ctx, writer, geometry->getGeometry(), &size);
+    });
     if (!wkb) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "WKBWriter::write")) {
             xsink->raiseException("GEOS-ERROR", "error writing WKB");
@@ -79,7 +82,9 @@ string GEOSWKBWriter::writeHEX(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=N
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     size_t size;
-    unsigned char* hex = GEOSWKBWriter_writeHEX_r(ctx, w->getWriter(), geometry->getGeometry(), &size);
+    unsigned char* hex = w->locked([&] (GEOSWKBWriter* writer) {
+        return GEOSWKBWriter_writeHEX_r(ctx, writer, geometry->getGeometry(), &size);
+    });
     if (!hex) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "WKBWriter::writeHEX")) {
             xsink->raiseException("GEOS-ERROR", "error writing hex WKB");
@@ -93,21 +98,37 @@ string GEOSWKBWriter::writeHEX(GEOSGeometry[QoreGEOSGeometry] geometry) [flags=N
 
 //! Sets the byte order for WKB output
 /** @param order 0 for big-endian (XDR), 1 for little-endian (NDR)
+
+    @throw GEOS-ERROR \a order is out of the range of a 32-bit integer
 */
 nothing GEOSWKBWriter::setByteOrder(int order) [flags=NAMED_ARGS] {
-    GEOSWKBWriter_setByteOrder_r(geos_get_context(), w->getWriter(), order);
+    if (!geos_check_int(order, "order", xsink)) {
+        return QoreValue();
+    }
+    w->locked([&] (GEOSWKBWriter* writer) {
+        GEOSWKBWriter_setByteOrder_r(geos_get_context(), writer, order);
+    });
 }
 
 //! Sets the output dimension (2 or 3)
 /** @param dimension the output dimension
+
+    @throw GEOS-ERROR \a dimension is out of the range of a 32-bit integer
 */
 nothing GEOSWKBWriter::setOutputDimension(int dimension) [flags=NAMED_ARGS] {
-    GEOSWKBWriter_setOutputDimension_r(geos_get_context(), w->getWriter(), dimension);
+    if (!geos_check_int(dimension, "dimension", xsink)) {
+        return QoreValue();
+    }
+    w->locked([&] (GEOSWKBWriter* writer) {
+        GEOSWKBWriter_setOutputDimension_r(geos_get_context(), writer, dimension);
+    });
 }
 
 //! Sets whether to include the SRID in the output
 /** @param include_srid \c True to include the SRID
 */
 nothing GEOSWKBWriter::setIncludeSRID(bool include_srid) [flags=NAMED_ARGS] {
-    GEOSWKBWriter_setIncludeSRID_r(geos_get_context(), w->getWriter(), include_srid ? 1 : 0);
+    w->locked([&] (GEOSWKBWriter* writer) {
+        GEOSWKBWriter_setIncludeSRID_r(geos_get_context(), writer, include_srid ? 1 : 0);
+    });
 }

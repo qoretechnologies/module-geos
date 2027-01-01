@@ -4,6 +4,17 @@
 
     @tableofcontents
 
+    @section geos_1_1 geos Module Version 1.1
+    - functions that take lists of coordinates or geometries check the type of each list element
+    - \c GEOSSTRtree::nearestItem() returns the item with the smallest distance
+    - entries can be added to a \c GEOSSTRtree after a search
+    - several threads can share a \c GEOSSTRtree, a \c GEOSPreparedGeometry, and a reader or writer object; see the main page
+    - \c GEOSGeometry::prepare() copies the geometry, so that the prepared geometry does not depend on the source object
+    - \c GEOSSTRtree::constructor() raises \c GEOS-ERROR for a node capacity that is less than 2 or greater
+      than 2147483647
+    - the GEOS context of a thread is released when the thread ends
+    - integer arguments that are given to GEOS raise \c GEOS-ERROR if they are out of the range of a 32-bit integer
+
     @section geos_1_0 geos Module Version 1.0
     - initial release
 */

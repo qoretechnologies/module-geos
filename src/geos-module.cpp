@@ -59,6 +59,26 @@ thread_local std::string geos_error_msg;
 // Thread-local GEOS context handle
 static thread_local GEOSContextHandle_t tl_geos_ctx = nullptr;
 
+// Releases the GEOS context of a thread when the thread ends
+/* No GEOS object keeps a pointer to the context that it was made with, so objects can be used and destroyed in other
+   threads afterwards.  The destructor runs after Qore has released all data of the thread.  The handle is a variable of
+   its own without a destructor, so that a later call in the same thread finds no context instead of a released one.
+   GEOS_finish_r() calls no message handler, so geos_error_msg may have been destroyed before.
+*/
+struct GeosContextCleanup {
+    // set when the thread has a context; the write makes the object of the thread, so that its destructor runs
+    bool active = false;
+
+    DLLLOCAL ~GeosContextCleanup() {
+        if (active && tl_geos_ctx) {
+            GEOS_finish_r(tl_geos_ctx);
+            tl_geos_ctx = nullptr;
+        }
+    }
+};
+
+static thread_local GeosContextCleanup tl_geos_cleanup;
+
 static void geos_error_handler(const char* message, void* userdata) {
     geos_error_msg = message;
 }
@@ -70,6 +90,7 @@ static void geos_notice_handler(const char* message, void* userdata) {
 GEOSContextHandle_t geos_get_context() {
     if (!tl_geos_ctx) {
         tl_geos_ctx = GEOS_init_r();
+        tl_geos_cleanup.active = true;
         GEOSContext_setErrorMessageHandler_r(tl_geos_ctx, geos_error_handler, nullptr);
         GEOSContext_setNoticeMessageHandler_r(tl_geos_ctx, geos_notice_handler, nullptr);
     }
@@ -86,6 +107,15 @@ bool check_geos_error(ExceptionSink* xsink, const char* err_code, const char* de
     return false;
 }
 
+bool geos_check_int(int64 value, const char* name, ExceptionSink* xsink) {
+    if (value >= INT_MIN && value <= INT_MAX) {
+        return true;
+    }
+    xsink->raiseException("GEOS-ERROR", "argument '%s' is out of the range of a 32-bit integer; value: " QLLD, name,
+        value);
+    return false;
+}
+
 // hashdecl pointers
 const TypedHashDecl* hashdeclGEOSCoordinate = nullptr;
 const TypedHashDecl* hashdeclGEOSVersionInfo = nullptr;
@@ -93,20 +123,21 @@ const TypedHashDecl* hashdeclGEOSExtent = nullptr;
 
 
 GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreListNode* l,
-    ExceptionSink* xsink) {
+    const char* desc, ExceptionSink* xsink) {
     size_t size = l->size();
     if (!size) {
-        xsink->raiseException("GEOS-ERROR", "coordinate list must not be empty");
+        xsink->raiseException("GEOS-ERROR", "%s must not be empty", desc);
         return nullptr;
     }
 
     // check first element for Z dimension
-    const QoreHashNode* first = l->retrieveEntry(0).get<const QoreHashNode>();
-    bool has_z = false;
-    if (first) {
-        QoreValue zv = first->getKeyValue("z");
-        has_z = !zv.isNullOrNothing();
+    QoreCheckedValueHolder holder(xsink);
+    const QoreHashNode* first = holder.resolve<const QoreHashNode>(l->retrieveEntry(0), "GEOS-ERROR",
+        "%s element %zu", desc, static_cast<size_t>(0));
+    if (!first) {
+        return nullptr;
     }
+    bool has_z = !first->getKeyValue("z").isNullOrNothing();
 
     unsigned int dims = has_z ? 3 : 2;
     GEOSCoordSequence* cs = GEOSCoordSeq_create_r(ctx, size, dims);
@@ -120,10 +151,10 @@ GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreList
             GEOSCoordSeq_destroy_r(ctx, cs);
             return nullptr;
         }
-        const QoreHashNode* h = l->retrieveEntry(i).get<const QoreHashNode>();
+        const QoreHashNode* h = holder.resolve<const QoreHashNode>(l->retrieveEntry(i), "GEOS-ERROR",
+            "%s element %zu", desc, i);
         if (!h) {
             GEOSCoordSeq_destroy_r(ctx, cs);
-            xsink->raiseException("GEOS-ERROR", "coordinate list element %zu is not a hash", i);
             return nullptr;
         }
         double x = h->getKeyValue("x").getAsFloat();

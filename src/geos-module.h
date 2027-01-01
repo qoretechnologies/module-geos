@@ -34,8 +34,13 @@
 
 #include <qore/Qore.h>
 
+#ifndef _QORE_HAS_CHECKED_VALUE_HOLDER
+#error this module requires Qore 3.0 or later with QoreCheckedValueHolder
+#endif
+
 #include <geos_c.h>
 
+#include <climits>
 #include <string>
 
 // Thread-local GEOS context management
@@ -52,7 +57,23 @@ DLLLOCAL GEOSContextHandle_t geos_get_context();
 // Returns true if an error was raised (caller should return).
 DLLLOCAL bool check_geos_error(ExceptionSink* xsink, const char* err_code, const char* desc);
 
-// check_geos_error helper only
+// Returns true if the value fits in the C type int that GEOS takes; otherwise raises GEOS-ERROR and returns false.
+// name is the name of the argument.
+DLLLOCAL bool geos_check_int(int64 value, const char* name, ExceptionSink* xsink);
+
+// Sets the private data of a new object, or raises GEOS-ERROR if GEOS did not create the object that data holds;
+// geos_error_msg must be cleared before data is created
+template <typename T>
+DLLLOCAL void geos_set_private(QoreObject* self, qore_classid_t cid, T* data, const char* what, ExceptionSink* xsink) {
+    if (!data->isValid()) {
+        data->deref(xsink);
+        if (!check_geos_error(xsink, "GEOS-ERROR", what)) {
+            xsink->raiseException("GEOS-ERROR", "%s: GEOS cannot create the object", what);
+        }
+        return;
+    }
+    self->setPrivate(cid, data);
+}
 
 // hashdecl pointers
 DLLLOCAL extern const TypedHashDecl* hashdeclGEOSCoordinate;
@@ -83,8 +104,9 @@ DLLLOCAL extern qore_classid_t CID_GEOSGEOJSONWRITER;
 
 // Helper: convert a Qore list<hash<GEOSCoordinate>> to a GEOSCoordSequence*
 // Returns nullptr and raises a Qore exception on error. Caller owns the returned sequence.
+// desc describes the list in exceptions.
 DLLLOCAL GEOSCoordSequence* qore_list_to_coordseq(GEOSContextHandle_t ctx, const QoreListNode* l,
-    ExceptionSink* xsink);
+    const char* desc, ExceptionSink* xsink);
 
 // QPP-generated init functions
 DLLLOCAL void init_geos_functions(QoreNamespace& ns);

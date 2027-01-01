@@ -1,5 +1,5 @@
 # Valgrind suppressions for known false positives from optimized libqore
-# and libgeos builds. These are uninitialized value reads caused by compiler
+# builds. These are uninitialized value reads caused by compiler
 # optimizations in release builds - not actual bugs.
 
 # --- libqore false positives (optimized build) ---
@@ -83,34 +83,6 @@
    Memcheck:Cond
    ...
    fun:*ConstantList*clear*
-}
-
-{
-   qore-qorevalue-cond-generic
-   Memcheck:Cond
-   obj:*/libqore.so*
-}
-
-{
-   qore-qorevalue-value-generic
-   Memcheck:Value8
-   obj:*/libqore.so*
-}
-
-# --- libgeos false positives ---
-
-{
-   geos-strtree-nearest-uninit-1
-   Memcheck:Cond
-   ...
-   obj:*/libgeos_c.so*
-   fun:GEOSSTRtree_nearest_generic_r
-}
-
-{
-   geos-strtree-nearest-uninit-2
-   Memcheck:Cond
-   fun:GEOSSTRtree_nearest_generic_r
 }
 
 # --- PCRE2 JIT-generated code ---

@@ -45,8 +45,8 @@ for (int i = 0; i < 1000; ++i) {
 }
     @endcode
 
-    @note The prepared geometry holds a strong reference to the source
-    GEOSGeometry QoreObject, preventing it from being garbage collected.
+    @note The prepared geometry has a copy of the geometry that it was made from, as it was when GEOSGeometry::prepare()
+    was called; later changes of the source object do not affect it.
 
 */
 qclass GEOSPreparedGeometry [arg=QoreGEOSPreparedGeometry* pg; ns=Qore::GEOS];
@@ -68,7 +68,9 @@ GEOSPreparedGeometry::constructor() {
 bool GEOSPreparedGeometry::contains(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedContains_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedContains_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared contains")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared contains predicate");
@@ -87,7 +89,9 @@ bool GEOSPreparedGeometry::contains(GEOSGeometry[QoreGEOSGeometry] other) [flags
 bool GEOSPreparedGeometry::containsProperly(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedContainsProperly_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedContainsProperly_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared containsProperly")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared containsProperly predicate");
@@ -106,7 +110,9 @@ bool GEOSPreparedGeometry::containsProperly(GEOSGeometry[QoreGEOSGeometry] other
 bool GEOSPreparedGeometry::intersects(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedIntersects_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedIntersects_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared intersects")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared intersects predicate");
@@ -125,7 +131,9 @@ bool GEOSPreparedGeometry::intersects(GEOSGeometry[QoreGEOSGeometry] other) [fla
 bool GEOSPreparedGeometry::covers(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedCovers_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedCovers_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared covers")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared covers predicate");
@@ -144,7 +152,9 @@ bool GEOSPreparedGeometry::covers(GEOSGeometry[QoreGEOSGeometry] other) [flags=N
 bool GEOSPreparedGeometry::coveredBy(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedCoveredBy_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedCoveredBy_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared coveredBy")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared coveredBy predicate");
@@ -164,7 +174,9 @@ bool GEOSPreparedGeometry::coveredBy(GEOSGeometry[QoreGEOSGeometry] other) [flag
 bool GEOSPreparedGeometry::within(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedWithin_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedWithin_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared within")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared within predicate");
@@ -184,7 +196,9 @@ bool GEOSPreparedGeometry::within(GEOSGeometry[QoreGEOSGeometry] other) [flags=N
 bool GEOSPreparedGeometry::touches(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedTouches_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedTouches_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared touches")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared touches predicate");
@@ -204,7 +218,9 @@ bool GEOSPreparedGeometry::touches(GEOSGeometry[QoreGEOSGeometry] other) [flags=
 bool GEOSPreparedGeometry::crosses(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedCrosses_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedCrosses_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared crosses")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared crosses predicate");
@@ -224,7 +240,9 @@ bool GEOSPreparedGeometry::crosses(GEOSGeometry[QoreGEOSGeometry] other) [flags=
 bool GEOSPreparedGeometry::overlaps(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedOverlaps_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedOverlaps_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared overlaps")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared overlaps predicate");
@@ -244,7 +262,9 @@ bool GEOSPreparedGeometry::overlaps(GEOSGeometry[QoreGEOSGeometry] other) [flags
 bool GEOSPreparedGeometry::disjoint(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedDisjoint_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedDisjoint_r(ctx, prep, other->getGeometry());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared disjoint")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared disjoint predicate");
@@ -265,7 +285,10 @@ float GEOSPreparedGeometry::distance(GEOSGeometry[QoreGEOSGeometry] other) [flag
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
     double dist;
-    if (!GEOSPreparedDistance_r(ctx, pg->getPreparedGeometry(), other->getGeometry(), &dist)) {
+    int ok = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedDistance_r(ctx, prep, other->getGeometry(), &dist);
+    });
+    if (!ok) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared distance")) {
             xsink->raiseException("GEOS-ERROR", "error computing prepared distance");
         }
@@ -285,7 +308,9 @@ float GEOSPreparedGeometry::distance(GEOSGeometry[QoreGEOSGeometry] other) [flag
 bool GEOSPreparedGeometry::distanceWithin(GEOSGeometry[QoreGEOSGeometry] other, float distance) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedDistanceWithin_r(ctx, pg->getPreparedGeometry(), other->getGeometry(), distance);
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedDistanceWithin_r(ctx, prep, other->getGeometry(), distance);
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared distanceWithin")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared distanceWithin");
@@ -307,7 +332,9 @@ bool GEOSPreparedGeometry::containsXY(float x, float y) [flags=NAMED_ARGS] {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 12)
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedContainsXY_r(ctx, pg->getPreparedGeometry(), x, y);
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedContainsXY_r(ctx, prep, x, y);
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared containsXY")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared containsXY predicate");
@@ -333,7 +360,9 @@ bool GEOSPreparedGeometry::intersectsXY(float x, float y) [flags=NAMED_ARGS] {
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 12)
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedIntersectsXY_r(ctx, pg->getPreparedGeometry(), x, y);
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedIntersectsXY_r(ctx, prep, x, y);
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared intersectsXY")) {
             xsink->raiseException("GEOS-ERROR", "error in prepared intersectsXY predicate");
@@ -357,7 +386,9 @@ bool GEOSPreparedGeometry::intersectsXY(float x, float y) [flags=NAMED_ARGS] {
 list<hash<GEOSCoordinate>> GEOSPreparedGeometry::nearestPoints(GEOSGeometry[QoreGEOSGeometry] other) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    GEOSCoordSequence* cs = GEOSPreparedNearestPoints_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    GEOSCoordSequence* cs = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedNearestPoints_r(ctx, prep, other->getGeometry());
+    });
     if (!cs) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared nearestPoints")) {
             xsink->raiseException("GEOS-ERROR", "error computing prepared nearest points");
@@ -400,7 +431,9 @@ string GEOSPreparedGeometry::relate(GEOSGeometry[QoreGEOSGeometry] other) [flags
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 14)
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char* matrix = GEOSPreparedRelate_r(ctx, pg->getPreparedGeometry(), other->getGeometry());
+    char* matrix = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedRelate_r(ctx, prep, other->getGeometry());
+    });
     if (!matrix) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared relate")) {
             xsink->raiseException("GEOS-ERROR", "error computing prepared DE-9IM relate matrix");
@@ -428,7 +461,9 @@ bool GEOSPreparedGeometry::relatePattern(GEOSGeometry[QoreGEOSGeometry] other, s
 #if GEOS_VERSION_MAJOR > 3 || (GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR >= 14)
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    char rv = GEOSPreparedRelatePattern_r(ctx, pg->getPreparedGeometry(), other->getGeometry(), pattern->c_str());
+    char rv = pg->locked([&] (const GEOSPreparedGeometry* prep) {
+        return GEOSPreparedRelatePattern_r(ctx, prep, other->getGeometry(), pattern->c_str());
+    });
     if (rv == 2) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "prepared relatePattern")) {
             xsink->raiseException("GEOS-ERROR", "error testing prepared DE-9IM pattern");

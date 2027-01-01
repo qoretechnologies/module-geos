@@ -11,8 +11,8 @@
 %bcond_without tests
 %bcond_without docs
 Name: qore-geos-module
-Version: 1.0.0
-Release: 2%{?dist}
+Version: 1.1.0
+Release: 1%{?dist}
 Summary: Geometry operations and spatial data providers for Qore
 License: MIT
 URL: https://github.com/qoretechnologies/module-geos
@@ -108,6 +108,9 @@ qore-data-provider-i18n --no-color --check-source-tree --require-standard-locale
 %doc %{_docdir}/%{name}-doc/
 %endif
 %changelog
+* Fri Jan 01 2027 David Nichols <david@qore.org> - 1.1.0-1
+- Update to 1.1.0: checked list elements, nearest item by distance, thread-safe object sharing, 32-bit integer range checks, and thread context release.
+
 * Thu Oct 01 2026 David Nichols <david@qore.org> - 1.0.0-2
 - Ship the GEOS reference index for documentation of dependent modules.
 

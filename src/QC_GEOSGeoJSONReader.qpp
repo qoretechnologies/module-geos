@@ -45,7 +45,8 @@ qclass GEOSGeoJSONReader [arg=QoreGEOSGeoJSONReader* r; ns=Qore::GEOS];
 /**
 */
 GEOSGeoJSONReader::constructor() {
-    self->setPrivate(CID_GEOSGEOJSONREADER, new QoreGEOSGeoJSONReader());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSGEOJSONREADER, new QoreGEOSGeoJSONReader(), "GEOSGeoJSONReader", xsink);
 }
 
 //! Reads a GeoJSON string and returns a GEOSGeometry object
@@ -57,7 +58,9 @@ GEOSGeoJSONReader::constructor() {
 GEOSGeometry GEOSGeoJSONReader::read(string geojson) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    GEOSGeometry* geom = GEOSGeoJSONReader_readGeometry_r(ctx, r->getReader(), geojson->c_str());
+    GEOSGeometry* geom = r->locked([&] (GEOSGeoJSONReader* reader) {
+        return GEOSGeoJSONReader_readGeometry_r(ctx, reader, geojson->c_str());
+    });
     if (!geom) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "GeoJSONReader::read")) {
             xsink->raiseException("GEOS-ERROR", "failed to parse GeoJSON string");

@@ -42,7 +42,8 @@ qclass GEOSWKTReader [arg=QoreGEOSWKTReader* r; ns=Qore::GEOS];
 /**
 */
 GEOSWKTReader::constructor() {
-    self->setPrivate(CID_GEOSWKTREADER, new QoreGEOSWKTReader());
+    geos_error_msg.clear();
+    geos_set_private(self, CID_GEOSWKTREADER, new QoreGEOSWKTReader(), "GEOSWKTReader", xsink);
 }
 
 //! Reads a WKT string and returns a GEOSGeometry object
@@ -54,7 +55,9 @@ GEOSWKTReader::constructor() {
 GEOSGeometry GEOSWKTReader::read(string wkt) [flags=NAMED_ARGS] {
     GEOSContextHandle_t ctx = geos_get_context();
     geos_error_msg.clear();
-    GEOSGeometry* geom = GEOSWKTReader_read_r(ctx, r->getReader(), wkt->c_str());
+    GEOSGeometry* geom = r->locked([&] (GEOSWKTReader* reader) {
+        return GEOSWKTReader_read_r(ctx, reader, wkt->c_str());
+    });
     if (!geom) {
         if (!check_geos_error(xsink, "GEOS-ERROR", "WKTReader::read")) {
             xsink->raiseException("GEOS-ERROR", "failed to parse WKT string");
